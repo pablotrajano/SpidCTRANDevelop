@@ -1235,8 +1235,33 @@ StringComparison.OrdinalIgnoreCase)) ||
             .Include(v => v.Colaborador)
             .Include(v => v.Parceiro)
             .Where(v => v.CentroCustoId == h.CentroCustoId &&
-                        v.DataViagem >= mesInicio && v.DataViagem < mesFim &&
-                        v.ConferidoPorUsuarioId == h.UsuarioId);
+                        v.DataViagem >= mesInicio && v.DataViagem < mesFim);
+
+        // Identificar a confirmação anterior a esta no histórico para isolar o lote exato de viagens deste ateste
+        var confAnterior = historicoAtual
+            .Where(c => c.DataConfirmacao < h.DataConfirmacao)
+            .OrderByDescending(c => c.DataConfirmacao)
+            .FirstOrDefault();
+
+        if (confAnterior != null)
+        {
+            query = query.Where(v => v.DataConferencia.HasValue &&
+                                     v.DataConferencia.Value > confAnterior.DataConfirmacao &&
+                                     v.DataConferencia.Value <= h.DataConfirmacao);
+        }
+        else if (historicoAtual.Count > 1)
+        {
+            query = query.Where(v => !v.DataConferencia.HasValue || v.DataConferencia.Value <= h.DataConfirmacao);
+        }
+
+        if (historicoAtual.Count > 1)
+        {
+            query = query.Where(v => v.ConferidoPorUsuarioId == h.UsuarioId);
+        }
+        else
+        {
+            query = query.Where(v => v.ConferidoPorUsuarioId == null || v.ConferidoPorUsuarioId == h.UsuarioId);
+        }
 
         if (tipo == "OK")
         {
@@ -1289,7 +1314,7 @@ StringComparison.OrdinalIgnoreCase)) ||
                 .Distinct()
                 .ToList();
 
-            query = query.Where(v => cpfsVariantes.Contains(v.Colaborador.Cpf));
+            query = query.Where(v => v.StatusConferenciaGestor != "Pendente" && cpfsVariantes.Contains(v.Colaborador.Cpf));
         }
 
         detalheViagens = await query.OrderBy(v => v.DataViagem).ToListAsync();

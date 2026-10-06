@@ -195,28 +195,54 @@ else
                         <div class="card-body">
                             @if (jaConfirmou && viagens.Any(v => v.StatusConferenciaGestor == "Pendente"))
                             {
-                                <div class="alert alert-danger mb-0">
-                                    <Icon Name="triangle-exclamation" Size="16" Class="text-danger me-1" />
-                                    <strong>Novas Pendências!</strong> Novas viagens foram importadas para este mês após a confirmação realizada
-                                    por
-                                    <strong>@confirmadoPorNome</strong> em @confirmadoEm?.ToString("dd/MM/yyyy HH:mm").
-                                    Analise as novas viagens pendentes na tabela acima para poder reconfirmar o mês.
-                                </div>
-                            }
-                            else if (jaConfirmou && confirmadoPorNome is not null)
-                            {
-                                <div class="alert alert-success mb-0">
-                                    <Icon Name="circle-check" Size="16" Class="text-success me-1" /> Verificação de
-                                    <strong>@($"{mesSelecionado:D2}/{anoSelecionado}")</strong> confirmada por
-                                    <strong>@confirmadoPorNome</strong> em @confirmadoEm?.ToString("dd/MM/yyyy HH:mm")
+                                <div class="alert alert-danger mb-0 d-flex justify-content-between align-items-center flex-wrap gap-3">
+                                    <div>
+                                        <Icon Name="triangle-exclamation" Size="16" Class="text-danger me-1" />
+                                        <strong>Novas Pendências!</strong> Novas viagens foram importadas ou estão pendentes para este mês após confirmação realizada@(confirmadoPorNome != null ? $" por {confirmadoPorNome}" : "")@(confirmadoEm.HasValue ? $" em {confirmadoEm:dd/MM/yyyy HH:mm}" : "").
+                                        Analise as <strong>@viagens.Count(v => v.StatusConferenciaGestor == "Pendente")</strong> viagem(ns) pendente(s) na tabela acima para poder reconfirmar o mês.
+                                    </div>
+                                    <button class="btn btn-warning opacity-75" @onclick="() => ConfirmarMes(permitirParcial: false)"
+                                            disabled="@(confirmando || isSomenteLeitura)">
+                                        @if (confirmando)
+                                        {
+                                            <span class="spinner-border spinner-border-sm me-2"></span>
+                                        }
+                                        <Icon Name="circle-check" Size="14" /> Confirmar Verificação
+                                    </button>
                                 </div>
                             }
                             else if (jaConfirmou)
                             {
-                                <div class="alert alert-success mb-0">
-                                    <Icon Name="circle-check" Size="16" Class="text-success me-1" /> Verificação do mês
-                                    <strong>@($"{mesSelecionado:D2}/{anoSelecionado}")</strong> já foi confirmada.
-                                </div>
+                                @if (temNovasVerificacoes)
+                                {
+                                    <div class="alert alert-warning mb-0 d-flex justify-content-between align-items-center flex-wrap gap-3">
+                                        <div>
+                                            <Icon Name="circle-check" Size="16" Class="text-warning me-1" /> Novas viagens foram conferidas ou alteradas após a confirmação realizada@(confirmadoPorNome != null ? $" por {confirmadoPorNome}" : "")@(confirmadoEm.HasValue ? $" em {confirmadoEm:dd/MM/yyyy HH:mm}" : "").
+                                            <span class="d-block small text-muted mt-1">Clique para registrar o novo ateste no histórico de conferências.</span>
+                                        </div>
+                                        <button class="btn btn-warning fw-bold text-dark" @onclick="() => ConfirmarMes(permitirParcial: false)"
+                                                disabled="@(confirmando || isSomenteLeitura)">
+                                            @if (confirmando)
+                                            {
+                                                <span class="spinner-border spinner-border-sm me-2"></span>
+                                            }
+                                            <Icon Name="circle-check" Size="14" /> Reconfirmar Verificação de @($"{mesSelecionado:D2}/{anoSelecionado}")
+                                        </button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="alert alert-success mb-0 d-flex justify-content-between align-items-center flex-wrap gap-3">
+                                        <div>
+                                            <Icon Name="circle-check" Size="16" Class="text-success me-1" /> Verificação de
+                                            <strong>@($"{mesSelecionado:D2}/{anoSelecionado}")</strong> confirmada@(confirmadoPorNome != null ? $" por {confirmadoPorNome}" : "")@(confirmadoEm.HasValue ? $" em {confirmadoEm:dd/MM/yyyy HH:mm}" : "").
+                                            <span class="d-block small text-muted mt-1">Todas as viagens foram verificadas e o ateste já está devidamente registrado.</span>
+                                        </div>
+                                        <button class="btn btn-outline-success" disabled="true">
+                                            <Icon Name="circle-check" Size="14" /> Mês Confirmado
+                                        </button>
+                                    </div>
+                                }
                             }
                             else
                             {
@@ -236,7 +262,7 @@ else
                                             </span>
                                         }
                                     </div>
-                                    <button class="btn btn-success @(!todasVerificadas ? "opacity-50" : "")" @onclick="ConfirmarMes"
+                                    <button class="btn btn-success @(!todasVerificadas ? "opacity-50" : "")" @onclick="() => ConfirmarMes(permitirParcial: false)"
                                             disabled="@(confirmando || isSomenteLeitura)">
                                         @if (confirmando)
                                         {
@@ -478,32 +504,62 @@ else
                         <div class="card-body">
                             @if (jaConfirmou && viagens.Any(v => v.StatusConferenciaGestor == "Pendente"))
                             {
-                                <div class="alert alert-danger mb-0">
-                                    <Icon Name="triangle-exclamation" Size="16" Class="text-danger me-1" />
-                                    <strong>Novas Pendências!</strong> Novas viagens foram importadas para este mês após a confirmação realizada
-                                    por
-                                    <strong>@confirmadoPorNome</strong> em @confirmadoEm?.ToString("dd/MM/yyyy HH:mm").
-                                    Analise as novas viagens pendentes na tabela acima para poder reconfirmar o mês.
+                                <div class="alert alert-danger mb-0 d-flex justify-content-between align-items-center flex-wrap gap-3">
+                                    <div>
+                                        <Icon Name="triangle-exclamation" Size="16" Class="text-danger me-1" />
+                                        <strong>Novas Pendências!</strong> Novas viagens foram importadas ou estão pendentes para este mês após confirmação realizada@(confirmadoPorNome != null ? $" por {confirmadoPorNome}" : "")@(confirmadoEm.HasValue ? $" em {confirmadoEm:dd/MM/yyyy HH:mm}" : "").
+                                        Analise as <strong>@viagens.Count(v => v.StatusConferenciaGestor == "Pendente")</strong> viagem(ns) pendente(s) na tabela acima para poder reconfirmar o mês.
+                                    </div>
+                                    <button class="btn btn-warning opacity-75" @onclick="() => ConfirmarMes(permitirParcial: false)"
+                                            disabled="@(confirmando || isSomenteLeitura)">
+                                        @if (confirmando)
+                                        {
+                                            <span class="spinner-border spinner-border-sm me-2"></span>
+                                        }
+                                        <Icon Name="circle-check" Size="14" /> Confirmar Verificação
+                                    </button>
                                 </div>
+                            }
+                            else if (jaConfirmou)
+                            {
+                                @if (temNovasVerificacoes)
+                                {
+                                    <div class="alert alert-warning mb-0 d-flex justify-content-between align-items-center flex-wrap gap-3">
+                                        <div>
+                                            <Icon Name="circle-check" Size="16" Class="text-warning me-1" /> Novas viagens foram conferidas ou alteradas após a confirmação realizada@(confirmadoPorNome != null ? $" por {confirmadoPorNome}" : "")@(confirmadoEm.HasValue ? $" em {confirmadoEm:dd/MM/yyyy HH:mm}" : "").
+                                            <span class="d-block small text-muted mt-1">Clique para registrar o novo ateste no histórico de conferências.</span>
+                                        </div>
+                                        <button class="btn btn-warning fw-bold text-dark" @onclick="() => ConfirmarMes(permitirParcial: false)"
+                                                disabled="@(confirmando || isSomenteLeitura)">
+                                            @if (confirmando)
+                                            {
+                                                <span class="spinner-border spinner-border-sm me-2"></span>
+                                            }
+                                            <Icon Name="circle-check" Size="14" /> Reconfirmar Verificação de @($"{mesSelecionado:D2}/{anoSelecionado}")
+                                        </button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="alert alert-success mb-0 d-flex justify-content-between align-items-center flex-wrap gap-3">
+                                        <div>
+                                            <Icon Name="circle-check" Size="16" Class="text-success me-1" /> Verificação de
+                                            <strong>@($"{mesSelecionado:D2}/{anoSelecionado}")</strong> confirmada@(confirmadoPorNome != null ? $" por {confirmadoPorNome}" : "")@(confirmadoEm.HasValue ? $" em {confirmadoEm:dd/MM/yyyy HH:mm}" : "").
+                                            <span class="d-block small text-muted mt-1">Todas as viagens foram verificadas e o ateste já está devidamente registrado.</span>
+                                        </div>
+                                        <button class="btn btn-outline-success" disabled="true">
+                                            <Icon Name="circle-check" Size="14" /> Mês Confirmado
+                                        </button>
+                                    </div>
+                                }
                             }
                             else
                             {
-                                <div class="alert @(todasVerificadas ? (jaConfirmou ? "alert-success" : "alert-info") : "alert-warning") mb-0 d-flex justify-content-between align-items-center flex-wrap gap-3">
+                                <div class="alert @(todasVerificadas ? "alert-info" : "alert-warning") mb-0 d-flex justify-content-between align-items-center flex-wrap gap-3">
                                     <div>
                                         @if (todasVerificadas)
                                         {
-                                            @if (jaConfirmou && confirmadoPorNome is not null)
-                                            {
-                                                <span>
-                                                    <Icon Name="circle-check" Size="16" Class="text-success me-1" />
-                                                    Verificação confirmada por <strong>@confirmadoPorNome</strong> em @confirmadoEm?.ToString("dd/MM/yyyy HH:mm").
-                                                    Todas as <strong>@viagens.Count</strong> viagens estão analisadas.
-                                                </span>
-                                            }
-                                            else
-                                            {
-                                                <span>Todas as <strong>@viagens.Count</strong> viagens foram analisadas! Confirme a verificação do mês.</span>
-                                            }
+                                            <span>Todas as viagens foram analisadas! Confirme a verificação do mês.</span>
                                         }
                                         else
                                         {
@@ -514,18 +570,15 @@ else
                                             </span>
                                         }
                                     </div>
-                                    @if (todasVerificadas)
-                                    {
-                                        <button class="btn btn-success" @onclick="ConfirmarMes"
-                                                disabled="@(confirmando || isSomenteLeitura)">
-                                            @if (confirmando)
-                                            {
-                                                <span class="spinner-border spinner-border-sm me-2"></span>
-                                            }
-                                            <Icon Name="circle-check" Size="14" />
-                                            @(jaConfirmou ? "Reconfirmar Verificação de " : "Confirmar Verificação de ")@($"{mesSelecionado:D2}/{anoSelecionado}")
-                                        </button>
-                                    }
+                                    <button class="btn btn-success @(!todasVerificadas ? "opacity-50" : "")" @onclick="() => ConfirmarMes(permitirParcial: false)"
+                                            disabled="@(confirmando || isSomenteLeitura)">
+                                        @if (confirmando)
+                                        {
+                                            <span class="spinner-border spinner-border-sm me-2"></span>
+                                        }
+                                        <Icon Name="circle-check" Size="14" /> Confirmar Verificação de
+                                        @($"{mesSelecionado:D2}/{anoSelecionado}")
+                                    </button>
                                 </div>
                             }
                         </div>
@@ -644,25 +697,53 @@ else
             @* Modal de Aviso de Pendências *@
             @if (exibirModalAvisoPendencias)
             {
+                var qtdMinhasAnalisadas = viagens?.Count(v =>
+                    (v.ConferidoPorUsuarioId == UserSession.UsuarioLogado?.Id || (!v.ConferidoPorUsuarioId.HasValue && isAdmin)) &&
+                    v.StatusConferenciaGestor != "Pendente" &&
+                    (!confirmadoEm.HasValue || (v.DataConferencia.HasValue && v.DataConferencia.Value > confirmadoEm.Value))) ?? 0;
+                var qtdPendentesTotal = viagens?.Count(v => v.StatusConferenciaGestor == "Pendente") ?? 0;
+
                 <div class="modal d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
                     <div class="modal-dialog modal-dialog-centered">
                         <div class="modal-content border-0 shadow">
                             <div class="modal-header bg-warning text-dark">
                                 <h5 class="modal-title d-flex align-items-center gap-2 fw-bold">
-                                    <Icon Name="triangle-exclamation" Size="18" /> Atenção
+                                    <Icon Name="triangle-exclamation" Size="18" /> Atenção - Viagens Pendentes
                                 </h5>
                                 <button type="button" class="btn-close" @onclick="() => exibirModalAvisoPendencias = false"></button>
                             </div>
                             <div class="modal-body text-start">
-                                <p class="mb-0">
-                                    Ainda há <strong>@(viagens?.Count(v => v.StatusConferenciaGestor == "Pendente") ?? 0)</strong>
-                                    viagem(ns) pendente(s). Você precisa analisar <strong>todas as viagens pendentes</strong> para poder
-                                    confirmar o mês.
+                                <p class="mb-2">
+                                    Ainda há <strong>@qtdPendentesTotal</strong> viagem(ns) pendente(s) de análise neste Centro de Custo.
                                 </p>
+                                @if (qtdMinhasAnalisadas > 0)
+                                {
+                                    <p class="mb-0 text-muted small">
+                                        Você já analisou <strong>@qtdMinhasAnalisadas</strong> viagem(ns). Você pode confirmar o ateste parcial dessas viagens agora para registrar sua conferência no histórico, ou cancelar e continuar a análise das pendências.
+                                    </p>
+                                }
+                                else
+                                {
+                                    <p class="mb-0 text-muted small">
+                                        Você precisa analisar viagens pendentes para poder confirmar.
+                                    </p>
+                                }
                             </div>
-                            <div class="modal-footer bg-light">
+                            <div class="modal-footer bg-light d-flex justify-content-between">
                                 <button class="btn btn-secondary btn-sm"
-                                        @onclick="() => exibirModalAvisoPendencias = false">Entendi</button>
+                                        @onclick="() => exibirModalAvisoPendencias = false">Cancelar</button>
+                                @if (qtdMinhasAnalisadas > 0)
+                                {
+                                    <button class="btn btn-warning btn-sm fw-bold text-dark"
+                                            @onclick="() => ConfirmarMes(permitirParcial: true)"
+                                            disabled="@confirmando">
+                                        @if (confirmando)
+                                        {
+                                            <span class="spinner-border spinner-border-sm me-1"></span>
+                                        }
+                                        <Icon Name="circle-check" Size="14" /> Confirmar Meu Ateste Parcial (@qtdMinhasAnalisadas)
+                                    </button>
+                                }
                             </div>
                         </div>
                     </div>
@@ -875,6 +956,11 @@ else
         }
     }
 
+    private bool temNovasVerificacoes =>
+        jaConfirmou && viagens != null &&
+        confirmadoEm.HasValue &&
+        viagens.Any(v => v.StatusConferenciaGestor != "Pendente" && v.DataConferencia.HasValue && v.DataConferencia.Value > confirmadoEm.Value);
+
     private void Filtrar()
     {
         if (viagens is null) return;
@@ -1038,18 +1124,20 @@ else
         await Task.CompletedTask;
     }
 
-    private async Task ConfirmarMes()
+    private Task ConfirmarMes() => ConfirmarMes(permitirParcial: false);
+
+    private async Task ConfirmarMes(bool permitirParcial = false)
     {
         if (isSomenteLeitura) return;
 
-        if (!todasVerificadas)
+        if (!permitirParcial && !todasVerificadas)
         {
             exibirModalAvisoPendencias = true;
             return;
         }
 
         var centroCustoId = isAdmin ? centroCustoSelecionadoId : UserSession.UsuarioLogado!.CentroCustoId;
-        if (!centroCustoId.HasValue) return;
+        if (!centroCustoId.HasValue || viagens is null) return;
 
         confirmando = true;
         try
@@ -1057,59 +1145,99 @@ else
             var loggedUserId = UserSession.UsuarioLogado!.Id;
             var loggedUserCpf = UserSession.UsuarioLogado!.Cpf;
             var loggedUserPerfil = UserSession.UsuarioLogado!.Perfil;
-            
-            var qtdOk = viagens!.Count(v => v.ConferidoPorUsuarioId == loggedUserId && (v.StatusConferenciaGestor == "OK" || v.StatusConferenciaGestor == "Considerado"));
-            var qtdContestadas = viagens!.Count(v => v.ConferidoPorUsuarioId == loggedUserId && v.StatusConferenciaGestor == "Contestada");
 
             // Identificar gestores (Titular e Substituto) deste Centro de Custo específico
             var gestoresDoCentro = await Db.Usuarios
                 .Where(u => u.CentroCustoId == centroCustoId.Value && u.Ativo && !u.IsTeste &&
                             (u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto"))
-                .Select(u => new { u.Id, u.Cpf })
+                .Select(u => new { u.Id, u.Cpf, u.Perfil })
                 .ToListAsync();
 
-            var loggedUserCpfNorm = NormalizarCpf(loggedUserCpf);
+            // Buscar conferências mensais existentes deste mês para este centro de custo
+            var conferenciasExistentes = await Db.ConferenciasMensais
+                .Where(c => c.CentroCustoId == centroCustoId.Value && c.Ano == anoSelecionado && c.Mes == mesSelecionado)
+                .OrderBy(c => c.DataConfirmacao)
+                .ToListAsync();
 
-            List<string> cpfsOutroGestor;
-            if (loggedUserPerfil == "Admin")
+            var ultimaConfirmacao = conferenciasExistentes.LastOrDefault();
+
+            // Viagens conferidas (OK ou Contestada) que ainda NÃO foram incluídas em uma confirmação anterior
+            var viagensNovas = viagens
+                .Where(v => v.StatusConferenciaGestor != "Pendente" &&
+                            (ultimaConfirmacao == null || (v.DataConferencia.HasValue && v.DataConferencia.Value > ultimaConfirmacao.DataConfirmacao)))
+                .ToList();
+
+            // Se não houver novas viagens analisadas desde a última confirmação, não cria registro repetido/duplicado
+            if (viagensNovas.Count == 0)
             {
-                // Se quem está atestando for Admin, viagens de qualquer gestor (Titular ou Substituto) deste centro contam como viagem de gestor
-                cpfsOutroGestor = gestoresDoCentro
-                    .Where(g => !string.IsNullOrEmpty(g.Cpf))
-                    .Select(g => NormalizarCpf(g.Cpf))
-                    .Where(c => !string.IsNullOrEmpty(c))
-                    .ToList();
+                exibirModalAvisoPendencias = false;
+                await VerificarConfirmacao();
+                return;
             }
-            else
+
+            // Função local para calcular QtdViagensOutroGestor de um usuário específico
+            int CalcularOutroGestor(int userId, string userPerfil, string? userCpf, List<Viagem> userTrips)
             {
-                // Para Gestor Titular ou Gestor Substituto deste centro:
-                // Considera apenas viagens do OUTRO gestor do centro (excluindo seu próprio CPF)
-                cpfsOutroGestor = gestoresDoCentro
-                    .Where(g => g.Id != loggedUserId && !string.IsNullOrEmpty(g.Cpf) && NormalizarCpf(g.Cpf) != loggedUserCpfNorm)
-                    .Select(g => NormalizarCpf(g.Cpf))
-                    .Where(c => !string.IsNullOrEmpty(c))
-                    .ToList();
+                var userCpfNorm = NormalizarCpf(userCpf);
+                List<string> cpfsOutro;
+                if (userPerfil == "Admin")
+                {
+                    cpfsOutro = gestoresDoCentro
+                        .Where(g => !string.IsNullOrEmpty(g.Cpf))
+                        .Select(g => NormalizarCpf(g.Cpf))
+                        .Where(c => !string.IsNullOrEmpty(c))
+                        .ToList();
+                }
+                else
+                {
+                    cpfsOutro = gestoresDoCentro
+                        .Where(g => g.Id != userId && !string.IsNullOrEmpty(g.Cpf) && NormalizarCpf(g.Cpf) != userCpfNorm)
+                        .Select(g => NormalizarCpf(g.Cpf))
+                        .Where(c => !string.IsNullOrEmpty(c))
+                        .ToList();
+                }
+
+                return cpfsOutro.Count == 0 ? 0 :
+                    userTrips.Count(v => cpfsOutro.Contains(NormalizarCpf(v.Colaborador.Cpf)));
             }
 
-            var qtdOutroGestor = cpfsOutroGestor.Count == 0 ? 0 :
-                viagens!.Count(v => v.ConferidoPorUsuarioId == loggedUserId &&
-                                    cpfsOutroGestor.Contains(NormalizarCpf(v.Colaborador.Cpf)) &&
-                                    (v.StatusConferenciaGestor == "OK" || v.StatusConferenciaGestor == "Contestada" || v.StatusConferenciaGestor == "Considerado"));
+            // Agrupar viagens novas por usuário que conferiu (com fallback para o usuário logado)
+            var viagensNovasPorUsuario = viagensNovas
+                .GroupBy(v => v.ConferidoPorUsuarioId ?? loggedUserId)
+                .ToDictionary(g => g.Key, g => g.ToList());
 
-            var conferencia = new ConferenciaMensal
+            var agora = DateTime.Now;
+            int offsetMs = 0;
+
+            foreach (var kvp in viagensNovasPorUsuario)
             {
-                CentroCustoId = centroCustoId.Value,
-                Ano = anoSelecionado,
-                Mes = mesSelecionado,
-                UsuarioId = loggedUserId,
-                DataConfirmacao = DateTime.Now,
-                QtdViagensOk = qtdOk,
-                QtdViagensContestadas = qtdContestadas,
-                QtdViagensOutroGestor = qtdOutroGestor
-            };
-            Db.ConferenciasMensais.Add(conferencia);
+                var userId = kvp.Key;
+                var userTrips = kvp.Value;
+                var userOk = userTrips.Count(v => v.StatusConferenciaGestor == "OK" || v.StatusConferenciaGestor == "Considerado");
+                var userContestadas = userTrips.Count(v => v.StatusConferenciaGestor == "Contestada");
+
+                var usuarioObj = await Db.Usuarios.FindAsync(userId);
+                var userPerfil = usuarioObj?.Perfil ?? (userId == loggedUserId ? loggedUserPerfil : "");
+                var userCpf = usuarioObj?.Cpf ?? (userId == loggedUserId ? loggedUserCpf : "");
+                var userOutroGestor = CalcularOutroGestor(userId, userPerfil, userCpf, userTrips);
+
+                var novaConf = new ConferenciaMensal
+                {
+                    CentroCustoId = centroCustoId.Value,
+                    Ano = anoSelecionado,
+                    Mes = mesSelecionado,
+                    UsuarioId = userId,
+                    DataConfirmacao = agora.AddMilliseconds(offsetMs++),
+                    QtdViagensOk = userOk,
+                    QtdViagensContestadas = userContestadas,
+                    QtdViagensOutroGestor = userOutroGestor
+                };
+                Db.ConferenciasMensais.Add(novaConf);
+            }
+
             await Db.SaveChangesAsync();
-            jaConfirmou = true;
+            exibirModalAvisoPendencias = false;
+            await VerificarConfirmacao();
         }
         finally
         {

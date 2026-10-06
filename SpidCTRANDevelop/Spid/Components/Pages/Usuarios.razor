@@ -37,51 +37,64 @@ else
     <!-- Filtros -->
     <div class="card shadow-sm mb-4" style="border: 2px solid rgba(111, 66, 193, 0.4);">
         <div class="card-body d-flex align-items-center gap-3 flex-wrap">
-            <div class="d-flex align-items-center gap-3">
-                <label class="form-label mb-0 fw-bold text-nowrap">Filtrar por Perfil:</label>
-                <select class="form-select text-center" style="height: 34px; border-radius: 8px; width: 180px; padding-top: 0; padding-bottom: 0;" 
-                        @bind="perfilSelecionado" @bind:after="OnPerfilChanged">
-                    <option value="Todos">Todos os Perfis</option>
-                    <option value="Admin">Admins</option>
-                    <option value="Gestores">Gestores</option>
-                    <option value="Gestores Centrais">Gestores Centrais</option>
-                </select>
-                
-                <select class="form-select text-center" style="height: 34px; border-radius: 8px; width: 160px; padding-top: 0; padding-bottom: 0;" 
-                        @bind="subtipoSelecionado" @bind:after="AplicarFiltrosEOrdenacao"
-                        disabled="@(perfilSelecionado == "Todos" || perfilSelecionado == "Admin")">
-                    <option value="Todos">Todos</option>
-                    @if (perfilSelecionado == "Gestores")
-                    {
-                        <option value="Titular">Titular(es)</option>
-                        <option value="Substituto">Substituto(s)</option>
-                    }
-                    else if (perfilSelecionado == "Gestores Centrais")
-                    {
-                        <option value="Padrão">Padrão</option>
-                        <option value="Ateste">Ateste</option>
-                    }
-                </select>
-
-                <div class="form-check form-switch ms-2 mt-1">
-                    <input class="form-check-input" type="checkbox" role="switch" id="checkInativos" @bind="incluirInativos" @bind:after="AplicarFiltrosEOrdenacao">
-                    <label class="form-check-label text-nowrap user-select-none" for="checkInativos" style="cursor: pointer;">
-                        Incluir Inativos
-                    </label>
+            <div class="d-flex align-items-end gap-3 flex-wrap">
+                <div class="d-flex flex-column">
+                    <label class="form-label mb-1 fw-bold">Pesquisar</label>
+                    <input type="text" class="form-control"
+                           style="height: 34px; border-radius: 8px; width: 220px; padding-top: 0; padding-bottom: 0;"
+                           placeholder="Buscar..." @bind="filtroPesquisa" @bind:event="oninput" @bind:after="AplicarFiltrosEOrdenacao" />
                 </div>
 
-                @if (UserSession.UsuarioLogado?.Perfil == "Admin")
-                {
-                    <div class="form-check form-switch ms-2 mt-1">
-                        <input class="form-check-input" type="checkbox" role="switch" id="checkApenasTeste" @bind="apenasDeTeste" @bind:after="AplicarFiltrosEOrdenacao">
-                        <label class="form-check-label text-nowrap user-select-none" for="checkApenasTeste" style="cursor: pointer;">
-                            Apenas de Teste
+                <div class="d-flex flex-column">
+                    <label class="form-label mb-1 fw-bold">Filtrar por Perfil</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <select class="form-select text-center" style="height: 34px; border-radius: 8px; width: 180px; padding-top: 0; padding-bottom: 0;" 
+                                @bind="perfilSelecionado" @bind:after="OnPerfilChanged">
+                            <option value="Todos">Todos os Perfis</option>
+                            <option value="Admin">Admins</option>
+                            <option value="Gestores">Gestores</option>
+                            <option value="Gestores Centrais">Gestores Centrais</option>
+                        </select>
+                        
+                        <select class="form-select text-center" style="height: 34px; border-radius: 8px; width: 160px; padding-top: 0; padding-bottom: 0;" 
+                                @bind="subtipoSelecionado" @bind:after="AplicarFiltrosEOrdenacao"
+                                disabled="@(perfilSelecionado == "Todos" || perfilSelecionado == "Admin")">
+                            <option value="Todos">Todos</option>
+                            @if (perfilSelecionado == "Gestores")
+                            {
+                                <option value="Titular">Titular(es)</option>
+                                <option value="Substituto">Substituto(s)</option>
+                            }
+                            else if (perfilSelecionado == "Gestores Centrais")
+                            {
+                                <option value="Padrão">Padrão</option>
+                                <option value="Ateste">Ateste</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2" style="margin-bottom: 6px;">
+                    <div class="form-check form-switch ms-2">
+                        <input class="form-check-input" type="checkbox" role="switch" id="checkInativos" @bind="incluirInativos" @bind:after="AplicarFiltrosEOrdenacao">
+                        <label class="form-check-label text-nowrap user-select-none" for="checkInativos" style="cursor: pointer;">
+                            Incluir Inativos
                         </label>
                     </div>
-                }
+
+                    @if (UserSession.UsuarioLogado?.Perfil == "Admin")
+                    {
+                        <div class="form-check form-switch ms-2">
+                            <input class="form-check-input" type="checkbox" role="switch" id="checkApenasTeste" @bind="apenasDeTeste" @bind:after="AplicarFiltrosEOrdenacao">
+                            <label class="form-check-label text-nowrap user-select-none" for="checkApenasTeste" style="cursor: pointer;">
+                                Apenas de Teste
+                            </label>
+                        </div>
+                    }
+                </div>
             </div>
             
-            <div class="ms-auto">
+            <div class="ms-auto align-self-end" style="margin-bottom: 6px;">
                 <span class="badge bg-light text-dark border small py-2 px-3">
                     Exibindo <strong>@(usuarios?.Count ?? 0)</strong> de <strong>@(todosUsuarios?.Count ?? 0)</strong> usuários
                 </span>
@@ -168,6 +181,7 @@ else
     private List<Usuario>? todosUsuarios;
     private List<Usuario>? usuarios;
     private bool isAdmin;
+    private string filtroPesquisa = "";
     private string perfilSelecionado = "Todos";
     private string subtipoSelecionado = "Todos";
     private bool ordenarNomeAsc = true;
@@ -273,7 +287,27 @@ else
             query = query.Where(u => !u.IsTeste);
         }
 
-        // 1. Filtrar por Perfil
+        // 1. Filtrar por Pesquisa
+        if (!string.IsNullOrWhiteSpace(filtroPesquisa))
+        {
+            var termo = filtroPesquisa.Trim();
+            var termoDigitos = new string(termo.Where(char.IsDigit).ToArray());
+
+            query = query.Where(u =>
+                u.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                u.Ponto.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                (u.Email != null && u.Email.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                (u.Cpf != null && (
+                    u.Cpf.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    (!string.IsNullOrEmpty(termoDigitos) && new string(u.Cpf.Where(char.IsDigit).ToArray()).Contains(termoDigitos))
+                )) ||
+                (u.CentroCusto != null && u.CentroCusto.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                u.Perfil.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                (u.Ativo ? "Ativo" : "Inativo").Contains(termo, StringComparison.OrdinalIgnoreCase)
+            );
+        }
+
+        // 2. Filtrar por Perfil
         if (perfilSelecionado != "Todos")
         {
             if (perfilSelecionado == "Gestores")

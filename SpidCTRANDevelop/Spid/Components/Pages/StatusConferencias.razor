@@ -505,6 +505,10 @@ else
                                                                     @if (!string.IsNullOrEmpty(s.GestorPrincipal))
                                                                     {
                                                                         <strong>@s.GestorPrincipal</strong>
+                                                                        @if (mesEncerrado && s.IsSnapshot)
+                                                                        {
+                                                                            <Icon Name="lock" Size="11" Class="text-muted ms-1" title="Titular registrado no encerramento deste mês" />
+                                                                        }
                                                                     }
                                                                     else
                                                                     {
@@ -1016,6 +1020,16 @@ else
                       .First().Nome
             );
 
+        await CarregarEncerramento();
+
+        Dictionary<int, string>? snapshotsPorCentro = null;
+        if (mesEncerrado)
+        {
+            snapshotsPorCentro = await Db.EncerramentosCentrosCusto
+                .Where(e => e.Ano == ano && e.Mes == mes)
+                .ToDictionaryAsync(e => e.CentroCustoId, e => e.GestorTitularNome);
+        }
+
         centrosCustoStatus = todosCentrosCusto.Select(c =>
         {
             var v = viagensPorCentroCusto.GetValueOrDefault(c.Id);
@@ -1033,6 +1047,18 @@ else
                 pendentesGestor = viagensDoCC.Count(vg => vg.StatusConferenciaGestor == "Pendente");
             }
 
+            string gestorResponsavel = "";
+            bool isSnapshot = false;
+            if (mesEncerrado && snapshotsPorCentro != null && snapshotsPorCentro.TryGetValue(c.Id, out var nomeCongelado))
+            {
+                gestorResponsavel = nomeCongelado;
+                isSnapshot = true;
+            }
+            else
+            {
+                gestorResponsavel = gestorPorCentroCusto.GetValueOrDefault(c.Id) ?? "";
+            }
+
             return new CentroCustoStatusDto
             {
                 CentroCustoId = c.Id,
@@ -1044,15 +1070,14 @@ else
                 Aprovadas = v?.Aprovadas ?? 0,
                 Consideradas = v?.Consideradas ?? 0,
                 Contestadas = v?.Contestadas ?? 0,
-                GestorPrincipal = gestorPorCentroCusto.GetValueOrDefault(c.Id) ?? "",
+                GestorPrincipal = gestorResponsavel,
+                IsSnapshot = isSnapshot,
                 Confirmado = conf is not null,
                 ConfirmadoPor = conf?.Usuario.Nome,
                 DataConfirmacao = conf?.DataConfirmacao
             };
         })
         .ToList();
-
-        await CarregarEncerramento();
         OrdenarStatus();
     }
 
@@ -1100,6 +1125,45 @@ else
             {
                 v.StatusConferenciaGestor = "Considerado";
                 v.DataConferencia = DateTime.Now;
+            }
+
+            // ── Gravar snapshot dos gestores titulares por centro de custo ──
+            var todosCentrosParaSnapshot = await Db.CentrosCusto.ToListAsync();
+            var gestoresParaSnapshot = await Db.Usuarios
+                .Where(u => u.CentroCustoId.HasValue && u.Ativo && !u.IsTeste &&
+                            (u.Perfil == "Gestor Central Ateste" || u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto"))
+                .ToListAsync();
+
+            var titularPorCC = gestoresParaSnapshot
+                .GroupBy(u => u.CentroCustoId!.Value)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderBy(u => u.Perfil == "Gestor Central Ateste" ? 1 :
+                                        u.Perfil == "Gestor Titular" ? 2 : 3)
+                          .First()
+                );
+
+            var snapshotsAntigos = await Db.EncerramentosCentrosCusto
+                .Where(e => e.Ano == anoSelecionado && e.Mes == mesSelecionado)
+                .ToListAsync();
+            if (snapshotsAntigos.Count > 0)
+            {
+                Db.EncerramentosCentrosCusto.RemoveRange(snapshotsAntigos);
+            }
+
+            var agoraEncerramentoSnapshot = DateTime.Now;
+            foreach (var cc in todosCentrosParaSnapshot)
+            {
+                var titular = titularPorCC.GetValueOrDefault(cc.Id);
+                Db.EncerramentosCentrosCusto.Add(new EncerramentoCentroCusto
+                {
+                    Ano = anoSelecionado,
+                    Mes = mesSelecionado,
+                    CentroCustoId = cc.Id,
+                    GestorTitularId = titular?.Id,
+                    GestorTitularNome = titular?.Nome ?? "",
+                    DataGravacao = agoraEncerramentoSnapshot
+                });
             }
 
             await Db.SaveChangesAsync();
@@ -1163,6 +1227,15 @@ else
                 {
                     v.StatusConferenciaGestor = "Pendente";
                     v.DataConferencia = null;
+                }
+
+                // Remover snapshots dos centros de custo do mês revertido
+                var snapshotsParaRemover = await Db.EncerramentosCentrosCusto
+                    .Where(e => e.Ano == anoSelecionado && e.Mes == mesSelecionado)
+                    .ToListAsync();
+                if (snapshotsParaRemover.Count > 0)
+                {
+                    Db.EncerramentosCentrosCusto.RemoveRange(snapshotsParaRemover);
                 }
 
                 Db.EncerramentosMensais.Remove(registro);
@@ -1455,6 +1528,7 @@ StringComparison.OrdinalIgnoreCase)) ||
         public int Consideradas { get; set; }
         public int Contestadas { get; set; }
         public string GestorPrincipal { get; set; } = "";
+        public bool IsSnapshot { get; set; }
         public bool Confirmado { get; set; }
         public string? ConfirmadoPor { get; set; }
         public DateTime? DataConfirmacao { get; set; }

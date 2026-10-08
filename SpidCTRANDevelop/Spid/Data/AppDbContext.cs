@@ -15,6 +15,7 @@ public class AppDbContext : DbContext
     public DbSet<PerfilRecurso> PerfisRecurso => Set<PerfilRecurso>();
     public DbSet<ConferenciaMensal> ConferenciasMensais => Set<ConferenciaMensal>();
     public DbSet<EncerramentoMensal> EncerramentosMensais => Set<EncerramentoMensal>();
+    public DbSet<EncerramentoCentroCusto> EncerramentosCentrosCusto => Set<EncerramentoCentroCusto>();
     public DbSet<ImportacaoLog> ImportacoesLog => Set<ImportacaoLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -124,5 +125,23 @@ public class AppDbContext : DbContext
             .WithMany()
             .HasForeignKey(e => e.LiberadoPorId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // EncerramentoCentroCusto: snapshot do gestor titular por centro de custo no encerramento
+        modelBuilder.Entity<EncerramentoCentroCusto>()
+            .ToTable("EncerramentosCentrosCusto")
+            .HasIndex(e => new { e.Ano, e.Mes, e.CentroCustoId })
+            .IsUnique();
+
+        modelBuilder.Entity<EncerramentoCentroCusto>()
+            .HasOne(e => e.CentroCusto)
+            .WithMany()
+            .HasForeignKey(e => e.CentroCustoId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<EncerramentoCentroCusto>()
+            .HasOne(e => e.GestorTitular)
+            .WithMany()
+            .HasForeignKey(e => e.GestorTitularId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

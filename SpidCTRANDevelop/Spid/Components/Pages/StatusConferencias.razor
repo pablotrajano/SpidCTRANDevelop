@@ -24,7 +24,7 @@ else
     @if (centrosCustoStatus is not null)
     {
         <!-- Card de Encerramento do Mês -->
-        <div class="card shadow-sm mb-4 @(mesEncerrado ? "border-danger" : "border-success")">
+        <div class="card shadow-sm mb-4 @(mesEncerrado ? "border-danger" : "border-success")" style="border-width: 2px; --bs-card-border-width: 2px;">
             <div class="card-body d-flex flex-wrap align-items-center justify-content-between p-3">
 
                 <!-- Coluna 1 (Esquerda): Histórico -->
@@ -123,13 +123,15 @@ else
                     </div>
                 </div>
 
-                <!-- Filtro e Resumo -->
+                <!-- Bloco Unificado: Filtro, Resumo e Centros de Custo -->
                 <div class="card shadow-sm mb-4" style="border: 2px solid rgba(111, 66, 193, 0.4);">
-                    <div class="card-body d-flex align-items-center gap-4 flex-wrap">
+                    <div class="card-body">
+                        <!-- Filtros e Resumo -->
+                        <div class="d-flex align-items-center gap-4 flex-wrap mb-4">
                         <!-- Filtros -->
-                        <div class="d-flex align-items-end gap-2">
+                        <div class="d-flex align-items-end gap-2 flex-wrap">
                             <div class="d-flex flex-column">
-                                <label class="form-label mb-1 fw-bold">Mês</label>
+                                <label class="form-label mb-1 fw-bold text-center">Mês</label>
                                 <div class="d-flex align-items-center gap-1">
                                     <button class="btn btn-primary p-0 d-flex align-items-center justify-content-center"
                                             style="width: 34px; height: 34px; border-radius: 8px;" @onclick="MesAnterior"
@@ -151,7 +153,7 @@ else
                                 </div>
                             </div>
                             <div class="d-flex flex-column">
-                                <label class="form-label mb-1 fw-bold">Ano</label>
+                                <label class="form-label mb-1 fw-bold text-center">Ano</label>
                                 <select class="form-select text-center"
                                         style="height: 34px; border-radius: 8px; width: 90px; padding-top: 0; padding-bottom: 0;"
                                         @bind="anoSelecionado" @bind:after="Carregar">
@@ -162,7 +164,21 @@ else
                                 </select>
                             </div>
                             <div class="d-flex flex-column">
-                                <label class="form-label mb-1 fw-bold">Pesquisar</label>
+                                <label class="form-label mb-1 fw-bold text-center">Status</label>
+                                <select class="form-select text-center"
+                                        style="height: 34px; border-radius: 8px; width: 160px; padding-top: 0; padding-bottom: 0;"
+                                        @bind="filtroStatus" @bind:after="OrdenarStatus">
+                                    <option value="">Todos</option>
+                                    <option value="Pendente">Pendente</option>
+                                    <option value="Confirmado">Confirmado</option>
+                                    <option value="Novas Pendências">Novas Pendências</option>
+                                    <option value="Viagem de Gestor">Viagem de Gestor</option>
+                                    <option value="Aguardando confirmação">Aguardando confirmação</option>
+                                    <option value="Encerrado">Encerrado</option>
+                                </select>
+                            </div>
+                            <div class="d-flex flex-column">
+                                <label class="form-label mb-1 fw-bold text-center">Pesquisar</label>
                                 <input type="text" class="form-control"
                                        style="height: 34px; border-radius: 8px; width: 190px; padding-top: 0; padding-bottom: 0;"
                                        placeholder="Buscar..." @bind="filtroPesquisa" @bind:after="OrdenarStatus" />
@@ -217,7 +233,6 @@ else
                                             </div>
                                         }
                                     </div>
-                                </div>
 
                                 @if (centrosCustoStatus is null)
                                 {
@@ -304,7 +319,7 @@ else
                                                 <div class="modal-content">
                                                     <div class="modal-header" style="background-color: #6f42c1; color: white;">
                                                         <h5 class="modal-title d-flex align-items-center gap-2">
-                                                            <Icon Name="rotate-left" Size="18" /> Histórico de Atestes - @historicoCentroCustoNome
+                                                            <Icon Name="rotate-left" Size="18" style="--icon-primary: #d8b4fe; --icon-secondary: #e9d5ff; --icon-secondary-opacity: 0.85; color: #d8b4fe;" /> Histórico de Atestes - @historicoCentroCustoNome
                                                         </h5>
                                                         <button type="button" class="btn-close btn-close-white" @onclick="FecharHistorico"></button>
                                                     </div>
@@ -356,7 +371,7 @@ else
                                                                                     <Icon Name="users" Size="14" /> @h.QtdViagensOutroGestor
                                                                                 </button>
                                                                                 <br />
-                                                                                <small class="text-muted mt-1 d-inline-block">Outro Gestor</small>
+                                                                                <small class="text-muted mt-1 d-inline-block">Viagem Gestor</small>
                                                                             </div>
                                                                         </div>
                                                                     </div>
@@ -385,6 +400,7 @@ else
                                                         <tr>
                                                             <th class="text-center">Centro de Custo</th>
                                                             <th class="text-center">Viagens</th>
+                                                            <th class="text-center">Viagens Gestor</th>
                                                             <th class="text-center">Pendentes</th>
                                                             <th class="text-center">OK</th>
                                                             <th class="text-center">Consideradas</th>
@@ -408,6 +424,20 @@ else
                                                                             class="btn btn-sm btn-outline-primary btn-status-icon d-flex justify-content-between align-items-center px-2"
                                                                             @onclick="() => VerTodas(s)">
                                                                             <Icon Name="car" Size="14" /> <span>@s.TotalViagens</span>
+                                                                        </button>
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <span class="text-muted">0</span>
+                                                                    }
+                                                                </td>
+                                                                <td class="text-center">
+                                                                    @if (s.ViagensDeGestor > 0)
+                                                                    {
+                                                                        <button
+                                                                            class="btn btn-sm btn-outline-purple btn-status-icon d-flex justify-content-between align-items-center px-2"
+                                                                            @onclick="() => VerViagensGestor(s)" title="Viagens realizadas por gestores deste centro de custo">
+                                                                            <Icon Name="users" Size="14" /> <span>@s.ViagensDeGestor</span>
                                                                         </button>
                                                                     }
                                                                     else
@@ -491,7 +521,7 @@ else
                                                                     else if (s.Confirmado && s.Pendentes > 0)
                                                                     {
                                                                         <span class="badge bg-danger status-badge-fixed">
-                                                                            <Icon Name="triangle-exclamation" Size="12" style="color: #fff;" /> Novas Pendências
+                                                                            <Icon Name="triangle-exclamation" Size="12" style="color: #fca5a5; --icon-primary: #fca5a5;" /> Novas Pendências
                                                                         </span>
                                                                     }
                                                                     else if (s.Confirmado)
@@ -542,13 +572,15 @@ else
                                                 </table>
                                             </div>
                                         }
-                                    }
+                                    </div>
+                                </div>
+                            }
 
                                     @if (UserSession.UsuarioLogado?.Perfil == "Admin")
                                     {
                                         <div class="card mt-5 border-danger shadow-sm">
                                             <div class="card-header bg-danger text-white d-flex align-items-center gap-2">
-                                                <Icon Name="triangle-exclamation" Size="16" />
+                                                <Icon Name="triangle-exclamation" Size="16" style="color: #fca5a5; --icon-primary: #fca5a5;" />
                                                 <strong>Zona de Perigo (Apenas Admins)</strong>
                                             </div>
                                             <div class="card-body">
@@ -636,10 +668,11 @@ else
                                                                 "Contestada" => "border-danger",
                                                                 "Pendente" => "border-warning",
                                                                 "Outro Gestor" => "",
+                                                                "Viagens de Gestor" => "",
                                                                 "Todas" => "border-primary",
                                                                 _ => ""
                                                             };
-                                                            var borderColorStyle = (detalheStatus == "Considerado" || detalheStatus == "Outro Gestor") ? "border-color: #6f42c1 !important;" : "";
+                                                            var borderColorStyle = (detalheStatus == "Considerado" || detalheStatus == "Outro Gestor" || detalheStatus == "Viagens de Gestor") ? "border-color: #6f42c1 !important;" : "";
 
                                                             var headerBgClass = detalheStatus switch
                                                             {
@@ -647,10 +680,11 @@ else
                                                                 "Contestada" => "bg-danger text-white",
                                                                 "Pendente" => "bg-warning text-dark",
                                                                 "Outro Gestor" => "text-white",
+                                                                "Viagens de Gestor" => "text-white",
                                                                 "Todas" => "bg-primary text-white",
                                                                 _ => "text-white"
                                                             };
-                                                            var headerBgStyle = (detalheStatus == "Considerado" || detalheStatus == "Outro Gestor") ? "background-color: #6f42c1;" : "";
+                                                            var headerBgStyle = (detalheStatus == "Considerado" || detalheStatus == "Outro Gestor" || detalheStatus == "Viagens de Gestor") ? "background-color: #6f42c1;" : "";
                                                             var closeBtnClass = detalheStatus == "Pendente" ? "btn-close" : "btn-close btn-close-white";
                                                         }
                                                         <div class="modal-content @borderColorClass" style="@borderColorStyle">
@@ -662,7 +696,8 @@ else
                                                                         "Considerado" => "Viagens Consideradas",
                                                                         "Contestada" => "Viagens Contestadas",
                                                                         "Pendente" => "Viagens Pendentes",
-                                                                        "Outro Gestor" => "Viagens de Outros Gestores",
+                                                                        "Outro Gestor" => "Viagens de Gestor",
+                                                                        "Viagens de Gestor" => "Viagens de Gestor",
                                                                         _ => "Todas as Viagens"
                                                                     })
                                                                     — @detalheCentroCustoNome
@@ -689,7 +724,7 @@ else
                                                                 else
                                                                 {
                                                                     <div class="table-responsive">
-                                                                        <table class="table table-sm table-hover align-middle">
+                                                                        <table class="table table-sm table-hover align-middle text-center">
                                                                             <thead class="table-light">
                                                                                 <tr>
                                                                                     <th>Data</th>
@@ -697,18 +732,19 @@ else
                                                                                     <th>Origem</th>
                                                                                     <th>Destino</th>
                                                                                     <th>Parceiro</th>
-                                                                                    <th class="text-end">V. Cotado</th>
-                                                                                    <th class="text-end">V. Final</th>
+                                                                                    <th>V. Cotado</th>
+                                                                                    <th>V. Final</th>
                                                                                     <th>Motivo da Viagem</th>
                                                                                     <th>Status Parceiro</th>
-                                                                                    @if (detalheStatus == "Todas" || detalheStatus == "OK")
+                                                                                    @if (detalheStatus == "Todas" || detalheStatus == "OK" || detalheStatus == "Viagens de Gestor" || detalheStatus == "Outro Gestor")
                                                                                     {
                                                                                         <th>Status Ateste</th>
                                                                                     }
-                                                                                    @if (detalheStatus == "Contestada" || detalheStatus == "Todas")
+                                                                                    @if (detalheStatus == "Contestada" || detalheStatus == "Todas" || detalheStatus == "Viagens de Gestor" || detalheStatus == "Outro Gestor")
                                                                                     {
                                                                                         <th>Motivo Contestação</th>
                                                                                     }
+                                                                                    <th>Conferido por</th>
                                                                                 </tr>
                                                                             </thead>
                                                                             <tbody>
@@ -720,8 +756,8 @@ else
                                                                                         <td>@v.Origem</td>
                                                                                         <td>@v.Destino</td>
                                                                                         <td>@v.Parceiro.Nome</td>
-                                                                                        <td class="text-end">R$ @v.ValorCotado.ToString("N2")</td>
-                                                                                        <td class="text-end">R$ @v.ValorFinal.ToString("N2")</td>
+                                                                                        <td>R$ @v.ValorCotado.ToString("N2")</td>
+                                                                                        <td>R$ @v.ValorFinal.ToString("N2")</td>
                                                                                         <td>@v.Motivo</td>
                                                                                         <td>
                                                                                             @if (v.StatusOrigem.Contains("Cancelada", StringComparison.OrdinalIgnoreCase))
@@ -733,7 +769,7 @@ else
                                                                                                 <span class="badge bg-secondary">@v.StatusOrigem</span>
                                                                                             }
                                                                                         </td>
-                                                                                        @if (detalheStatus == "Todas" || detalheStatus == "OK")
+                                                                                        @if (detalheStatus == "Todas" || detalheStatus == "OK" || detalheStatus == "Viagens de Gestor" || detalheStatus == "Outro Gestor")
                                                                                         {
                                                                                             <td>
                                                                                                 @if (v.StatusConferenciaGestor == "OK")
@@ -754,7 +790,7 @@ else
                                                                                                 }
                                                                                             </td>
                                                                                         }
-                                                                                        @if (detalheStatus == "Contestada" || detalheStatus == "Todas")
+                                                                                        @if (detalheStatus == "Contestada" || detalheStatus == "Todas" || detalheStatus == "Viagens de Gestor" || detalheStatus == "Outro Gestor")
                                                                                         {
                                                                                             <td>
                                                                                                 @if (v.StatusConferenciaGestor == "Contestada")
@@ -767,6 +803,24 @@ else
                                                                                                 }
                                                                                             </td>
                                                                                         }
+                                                                                        <td>
+                                                                                            @if (v.ConferidoPorUsuario != null)
+                                                                                            {
+                                                                                                <span class="badge bg-light text-dark border text-wrap"
+                                                                                                      style="max-width: 130px; line-height: 1.25; display: inline-block;">
+                                                                                                    <Icon Name="user-check" Size="12" Class="text-success me-1" />
+                                                                                                    @v.ConferidoPorUsuario.Nome
+                                                                                                </span>
+                                                                                            }
+                                                                                            else if (v.StatusConferenciaGestor != "Pendente")
+                                                                                            {
+                                                                                                <span class="text-muted small">Registrado</span>
+                                                                                            }
+                                                                                            else
+                                                                                            {
+                                                                                                <span class="text-muted small">—</span>
+                                                                                            }
+                                                                                        </td>
                                                                                     </tr>
                                                                                 }
                                                                             </tbody>
@@ -790,6 +844,7 @@ else
     private List<int> anosDisponiveis = new();
     private List<CentroCustoStatusDto>? centrosCustoStatus;
     private List<CentroCustoStatusDto>? centrosCustoStatusExibicao;
+    private string filtroStatus = "";
     private string filtroPesquisa = "";
 
     // Histórico modal
@@ -925,6 +980,20 @@ else
             })
             .ToDictionaryAsync(g => g.CentroCustoId);
 
+        // Viagens de gestores no mês para contagem precisa por centro de custo
+        var viagensGestoresNoMes = await Db.Viagens
+            .Where(v => v.DataViagem >= mesInicio && v.DataViagem < mesFim && cpfsGestores.Contains(v.Colaborador.Cpf))
+            .Select(v => new { v.CentroCustoId, v.Colaborador.Cpf, v.StatusConferenciaGestor })
+            .ToListAsync();
+
+        var cpfsPorCentro = gestoresAptos
+            .Where(g => !string.IsNullOrEmpty(g.Cpf) && g.CentroCustoId.HasValue)
+            .GroupBy(g => g.CentroCustoId!.Value)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(x => NormalizarCpf(x.Cpf)).Where(x => !string.IsNullOrEmpty(x)).ToHashSet()
+            );
+
         var todosCentrosCusto = await Db.CentrosCusto.ToListAsync();
 
         // Confirmações do mês (pegar a mais recente)
@@ -951,13 +1020,27 @@ else
         {
             var v = viagensPorCentroCusto.GetValueOrDefault(c.Id);
             var conf = ultimaConfirmacaoPorCC.GetValueOrDefault(c.Id);
+
+            var cpfsDoCentro = cpfsPorCentro.GetValueOrDefault(c.Id);
+            int viagensGestor = 0;
+            int pendentesGestor = 0;
+            if (cpfsDoCentro != null)
+            {
+                var viagensDoCC = viagensGestoresNoMes
+                    .Where(vg => vg.CentroCustoId == c.Id && cpfsDoCentro.Contains(NormalizarCpf(vg.Cpf)))
+                    .ToList();
+                viagensGestor = viagensDoCC.Count;
+                pendentesGestor = viagensDoCC.Count(vg => vg.StatusConferenciaGestor == "Pendente");
+            }
+
             return new CentroCustoStatusDto
             {
                 CentroCustoId = c.Id,
                 CentroCustoNome = c.Nome,
                 TotalViagens = v?.Total ?? 0,
+                ViagensDeGestor = viagensGestor,
                 Pendentes = v?.Pendentes ?? 0,
-                PendentesDeGestor = v?.PendentesDeGestor ?? 0,
+                PendentesDeGestor = pendentesGestor > 0 ? pendentesGestor : (v?.PendentesDeGestor ?? 0),
                 Aprovadas = v?.Aprovadas ?? 0,
                 Consideradas = v?.Consideradas ?? 0,
                 Contestadas = v?.Contestadas ?? 0,
@@ -969,8 +1052,8 @@ else
         })
         .ToList();
 
-        OrdenarStatus();
         await CarregarEncerramento();
+        OrdenarStatus();
     }
 
     private async Task CarregarEncerramento()
@@ -1164,6 +1247,11 @@ else
 
         var query = centrosCustoStatus.Where(s => s.TotalViagens > 0).AsEnumerable();
 
+        if (!string.IsNullOrWhiteSpace(filtroStatus))
+        {
+            query = query.Where(s => ObterStatusTexto(s) == filtroStatus);
+        }
+
         if (!string.IsNullOrWhiteSpace(filtroPesquisa))
         {
             query = query.Where(s =>
@@ -1193,10 +1281,13 @@ StringComparison.OrdinalIgnoreCase)) ||
 
 
 
+    private static string NormalizarCpf(string? cpf) => string.IsNullOrEmpty(cpf) ? "" : new string(cpf.Where(char.IsDigit).ToArray());
+
     private Task VerOK(CentroCustoStatusDto centroCusto) => VerDetalhes(centroCusto, "OK");
     private Task VerConsideradas(CentroCustoStatusDto centroCusto) => VerDetalhes(centroCusto, "Considerado");
     private Task VerContestadas(CentroCustoStatusDto centroCusto) => VerDetalhes(centroCusto, "Contestada");
     private Task VerPendentes(CentroCustoStatusDto centroCusto) => VerDetalhes(centroCusto, "Pendente");
+    private Task VerViagensGestor(CentroCustoStatusDto centroCusto) => VerDetalhes(centroCusto, "Viagens de Gestor");
     private Task VerTodas(CentroCustoStatusDto centroCusto) => VerDetalhes(centroCusto, "Todas");
 
     private async Task VerDetalhes(CentroCustoStatusDto centroCusto, string status)
@@ -1210,10 +1301,36 @@ StringComparison.OrdinalIgnoreCase)) ||
         var query = Db.Viagens
             .Include(v => v.Colaborador)
             .Include(v => v.Parceiro)
+            .Include(v => v.ConferidoPorUsuario)
             .Where(v => v.CentroCustoId == centroCusto.CentroCustoId
                      && v.DataViagem >= mesInicio && v.DataViagem < mesFim);
 
-        if (status != "Todas")
+        if (status == "Viagens de Gestor")
+        {
+            var gestoresDoCentro = await Db.Usuarios
+                .Where(u => u.CentroCustoId == centroCusto.CentroCustoId && u.Ativo && !u.IsTeste &&
+                            (u.Perfil == "Gestor Central Ateste" || u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto" || u.Perfil == "Gestor"))
+                .Select(u => u.Cpf)
+                .ToListAsync();
+
+            var cpfsVariantes = gestoresDoCentro
+                .Where(c => !string.IsNullOrEmpty(c))
+                .SelectMany(c =>
+                {
+                    var limpo = NormalizarCpf(c);
+                    if (limpo.Length == 11)
+                    {
+                        var formatado = Convert.ToUInt64(limpo).ToString(@"000\.000\.000\-00");
+                        return new[] { c!, limpo, formatado };
+                    }
+                    return new[] { c!, limpo };
+                })
+                .Distinct()
+                .ToList();
+
+            query = query.Where(v => cpfsVariantes.Contains(v.Colaborador.Cpf));
+        }
+        else if (status != "Todas")
         {
             query = query.Where(v => v.StatusConferenciaGestor == status);
         }
@@ -1234,6 +1351,7 @@ StringComparison.OrdinalIgnoreCase)) ||
         var query = Db.Viagens
             .Include(v => v.Colaborador)
             .Include(v => v.Parceiro)
+            .Include(v => v.ConferidoPorUsuario)
             .Where(v => v.CentroCustoId == h.CentroCustoId &&
                         v.DataViagem >= mesInicio && v.DataViagem < mesFim);
 
@@ -1330,6 +1448,7 @@ StringComparison.OrdinalIgnoreCase)) ||
         public int CentroCustoId { get; set; }
         public string CentroCustoNome { get; set; } = "";
         public int TotalViagens { get; set; }
+        public int ViagensDeGestor { get; set; }
         public int Pendentes { get; set; }
         public int PendentesDeGestor { get; set; }
         public int Aprovadas { get; set; }

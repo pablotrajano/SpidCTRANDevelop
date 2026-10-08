@@ -34,19 +34,21 @@ else if (todosUsuarios.Count == 0)
 }
 else
 {
-    <!-- Filtros -->
+    <!-- Bloco Unificado: Filtro e Usuários -->
     <div class="card shadow-sm mb-4" style="border: 2px solid rgba(111, 66, 193, 0.4);">
-        <div class="card-body d-flex align-items-center gap-3 flex-wrap">
+        <div class="card-body">
+            <!-- Filtros -->
+            <div class="d-flex align-items-center gap-3 flex-wrap mb-4">
             <div class="d-flex align-items-end gap-3 flex-wrap">
                 <div class="d-flex flex-column">
-                    <label class="form-label mb-1 fw-bold">Pesquisar</label>
+                    <label class="form-label mb-1 fw-bold text-center">Pesquisar</label>
                     <input type="text" class="form-control"
                            style="height: 34px; border-radius: 8px; width: 220px; padding-top: 0; padding-bottom: 0;"
                            placeholder="Buscar..." @bind="filtroPesquisa" @bind:event="oninput" @bind:after="AplicarFiltrosEOrdenacao" />
                 </div>
 
                 <div class="d-flex flex-column">
-                    <label class="form-label mb-1 fw-bold">Filtrar por Perfil</label>
+                    <label class="form-label mb-1 fw-bold text-center">Filtrar por Perfil</label>
                     <div class="d-flex align-items-center gap-2">
                         <select class="form-select text-center" style="height: 34px; border-radius: 8px; width: 180px; padding-top: 0; padding-bottom: 0;" 
                                 @bind="perfilSelecionado" @bind:after="OnPerfilChanged">
@@ -76,9 +78,9 @@ else
 
                 <div class="d-flex align-items-center gap-2" style="margin-bottom: 6px;">
                     <div class="form-check form-switch ms-2">
-                        <input class="form-check-input" type="checkbox" role="switch" id="checkInativos" @bind="incluirInativos" @bind:after="AplicarFiltrosEOrdenacao">
+                        <input class="form-check-input" type="checkbox" role="switch" id="checkInativos" @bind="apenasInativos" @bind:after="AplicarFiltrosEOrdenacao">
                         <label class="form-check-label text-nowrap user-select-none" for="checkInativos" style="cursor: pointer;">
-                            Incluir Inativos
+                            Inativos
                         </label>
                     </div>
 
@@ -100,16 +102,15 @@ else
                 </span>
             </div>
         </div>
-    </div>
 
-    @if (usuarios is null || usuarios.Count == 0)
-    {
-        <div class="alert alert-info">Nenhum usuário encontrado com os filtros selecionados.</div>
-    }
-    else
-    {
-        <div class="table-responsive">
-            <table class="table table-hover align-middle">
+        @if (usuarios is null || usuarios.Count == 0)
+        {
+            <div class="alert alert-info mb-0">Nenhum usuário encontrado com os filtros selecionados.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
                 <thead class="table-purple">
                     <tr class="align-middle">
                         <th class="text-center">Perfil</th>
@@ -172,9 +173,11 @@ else
                         </tr>
                     }
                 </tbody>
-            </table>
+                    </table>
+                </div>
+            }
         </div>
-    }
+    </div>
 }
 
 @code {
@@ -185,7 +188,7 @@ else
     private string perfilSelecionado = "Todos";
     private string subtipoSelecionado = "Todos";
     private bool ordenarNomeAsc = true;
-    private bool incluirInativos = false;
+    private bool apenasInativos = false;
     private bool apenasDeTeste = false;
 
     protected override async Task OnInitializedAsync()
@@ -273,7 +276,11 @@ else
 
         var query = todosUsuarios.AsEnumerable();
 
-        if (!incluirInativos)
+        if (apenasInativos)
+        {
+            query = query.Where(u => !u.Ativo);
+        }
+        else
         {
             query = query.Where(u => u.Ativo);
         }

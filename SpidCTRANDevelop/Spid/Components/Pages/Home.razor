@@ -166,8 +166,18 @@ else
                                 <div>
                                     <div class="d-flex align-items-center gap-2 mb-1">
                                         <span class="text-muted" style="font-size:.75rem;width:16px;">@rank&ordm;</span>
-                                        <div class="operator-badge">@(op.Nome.Length >= 2 ? op.Nome[..2].ToUpper() : op.Nome.ToUpper())
-                                        </div>
+                                        @{
+                                            var logo = ObterLogoOperador(op.Nome);
+                                        }
+                                        @if (!string.IsNullOrEmpty(logo))
+                                        {
+                                            <img src="@logo" alt="@op.Nome" class="operator-logo" />
+                                        }
+                                        else
+                                        {
+                                            <div class="operator-badge">@(op.Nome.Length >= 2 ? op.Nome[..2].ToUpper() : op.Nome.ToUpper())
+                                            </div>
+                                        }
                                         <div class="flex-grow-1">
                                             <div class="fw-semibold" style="font-size:.875rem;">@op.Nome</div>
                                             <div class="text-muted" style="font-size:.75rem;">@op.Corridas corrida(s)</div>
@@ -416,5 +426,18 @@ else
             .ToList();
 
         await JS.InvokeVoidAsync("renderDashboardChart", "dashChart", labelsGrafico, datasets, mesSelecionado);
+    }
+
+    private static string? ObterLogoOperador(string? nome)
+    {
+        if (string.IsNullOrWhiteSpace(nome)) return null;
+
+        var n = nome.Trim().ToLowerInvariant();
+        if (n.Contains("uber")) return "uber.png";
+        if (n.Contains("99")) return "99.png";
+        if (n.Contains("vip") || n.Contains("vs")) return "vs.png";
+        if (n.Contains("wappa") || n.Contains("stuo")) return "wappa.png";
+
+        return null;
     }
 }

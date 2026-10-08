@@ -9,8 +9,8 @@
 
 <PageTitle>Centros de Custo — SPID</PageTitle>
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-    <h3 class="mb-0">
+<div class="mb-4">
+    <h3 class="mb-3">
         <Icon Name="chart-pie" Size="24" Class="page-header-icon" /> Centros de Custo
     </h3>
     @if (isAdmin)
@@ -27,7 +27,7 @@
 }
 else
 {
-    <div class="card shadow-sm">
+    <div class="card shadow-sm mb-4" style="border: 2px solid rgba(111, 66, 193, 0.4);">
         <div class="card-body">
             @if (carregando)
             {

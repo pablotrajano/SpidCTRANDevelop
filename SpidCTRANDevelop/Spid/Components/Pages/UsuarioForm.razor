@@ -40,7 +40,7 @@ else
         <div class="alert alert-success">@sucesso</div>
     }
 
-    <div class="card shadow-sm" style="max-width: 660px; border: 2px solid rgba(111, 66, 193, 0.4); overflow: hidden; border-radius: 0.5rem;">
+    <div class="card shadow-sm" style="max-width: 660px; border: 2px solid rgba(111, 66, 193, 0.4); overflow: hidden; border-radius: 16px;">
         <div class="card-header d-flex align-items-center gap-2 text-white" style="background-color: #6f42c1; border-bottom: 2px solid #5a32a3; border-radius: 0;">
             <Icon Name="@(editando ? "user-pen" : "user-plus")" Size="20" style="--icon-primary: rgba(255,255,255,0.9); --icon-secondary: rgba(255,255,255,0.6); --icon-secondary-opacity: 1;" />
             <span class="fw-semibold">@(editando ? $"Editando: {nome}" : "Novo Usuário")</span>

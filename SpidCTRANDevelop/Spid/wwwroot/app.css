@@ -379,6 +379,27 @@ h1:focus {
     flex-shrink: 0;
 }
 
+.operator-logo {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    object-fit: contain;
+    flex-shrink: 0;
+    display: block;
+}
+
+.partner-table-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    object-fit: contain;
+    flex-shrink: 0;
+    display: inline-block;
+    vertical-align: middle;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+
 /* Setor select (Dashboard) */
 .setor-select {
     border-radius: 8px;
@@ -459,6 +480,21 @@ h1:focus {
     border-color: #e2e7ef;
     --icon-primary: #8f98a8;
     --icon-secondary: #c8d0dc;
+}
+
+/* Cards e Margens Externas com cantos mais arredondados */
+.card {
+    --bs-card-border-radius: 16px;
+    --bs-card-inner-border-radius: calc(16px - var(--bs-card-border-width, 1px));
+    border-radius: 16px;
+}
+.card > .card-header:first-child {
+    border-top-left-radius: calc(16px - var(--bs-card-border-width, 1px));
+    border-top-right-radius: calc(16px - var(--bs-card-border-width, 1px));
+}
+.card > .card-footer:last-child {
+    border-bottom-left-radius: calc(16px - var(--bs-card-border-width, 1px));
+    border-bottom-right-radius: calc(16px - var(--bs-card-border-width, 1px));
 }
 
 /* Tabela com Cabeçalho Roxo */

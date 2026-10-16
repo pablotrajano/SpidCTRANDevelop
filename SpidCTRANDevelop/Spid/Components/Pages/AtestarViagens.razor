@@ -883,7 +883,7 @@ else
         mesEncerradoParaGestor = false;
         mesFoiLiberado = false;
         nomeQuemEncerrou = null;
-        if (perfil == "Gestor Titular" || perfil == "Gestor Substituto" || perfil == "Gestor Sem Setor")
+        if (perfil == "Gestor" || perfil == "Gestor Titular" || perfil == "Gestor Substituto" || perfil == "Gestor Sem Setor")
         {
             var encerramento = await Db.EncerramentosMensais
                 .Include(e => e.EncerradoPor)
@@ -1149,7 +1149,7 @@ else
 
     private async Task ConfirmarMes(bool permitirParcial = false)
     {
-        if (isSomenteLeitura) return;
+        if (isSomenteLeitura || confirmando) return;
 
         if (!permitirParcial && !todasVerificadas)
         {
@@ -1161,6 +1161,7 @@ else
         if (!centroCustoId.HasValue || viagens is null) return;
 
         confirmando = true;
+        StateHasChanged();
         try
         {
             var loggedUserId = UserSession.UsuarioLogado!.Id;
@@ -1170,7 +1171,7 @@ else
             // Identificar gestores (Titular e Substituto) deste Centro de Custo específico
             var gestoresDoCentro = await Db.Usuarios
                 .Where(u => u.CentroCustoId == centroCustoId.Value && u.Ativo && !u.IsTeste &&
-                            (u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto"))
+                            (u.Perfil == "Gestor" || u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto"))
                 .Select(u => new { u.Id, u.Cpf, u.Perfil })
                 .ToListAsync();
 

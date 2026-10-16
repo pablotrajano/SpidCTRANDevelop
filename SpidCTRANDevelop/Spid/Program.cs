@@ -669,28 +669,25 @@ static async Task RunDatabaseSetupSafelyAsync(IServiceProvider rootServices, ILo
             await db.SaveChangesAsync();
         }
 
-        var gestoresAntigos = await db.Usuarios
-            .Where(u => u.Perfil == "Gestor")
-            .ToListAsync();
+        var analisarRecursoGestor = await db.Recursos
+            .FirstOrDefaultAsync(r => r.Chave == "AnalisarViagens");
 
-        if (gestoresAntigos.Count > 0)
+        if (analisarRecursoGestor is not null)
         {
-            foreach (var u in gestoresAntigos)
-                u.Perfil = "Gestor Titular";
+            var jaTemGestorRecurso = await db.PerfisRecurso.AnyAsync(pr =>
+                pr.Perfil == "Gestor" &&
+                pr.RecursoId == analisarRecursoGestor.Id);
 
-            await db.SaveChangesAsync();
-        }
+            if (!jaTemGestorRecurso)
+            {
+                db.PerfisRecurso.Add(new PerfilRecurso
+                {
+                    Perfil = "Gestor",
+                    RecursoId = analisarRecursoGestor.Id
+                });
 
-        var perfisAntigos = await db.PerfisRecurso
-            .Where(pr => pr.Perfil == "Gestor")
-            .ToListAsync();
-
-        if (perfisAntigos.Count > 0)
-        {
-            foreach (var pr in perfisAntigos)
-                pr.Perfil = "Gestor Titular";
-
-            await db.SaveChangesAsync();
+                await db.SaveChangesAsync();
+            }
         }
 
         var analisarRecurso = await db.Recursos

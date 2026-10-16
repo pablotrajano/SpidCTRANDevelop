@@ -17,6 +17,7 @@ public class AppDbContext : DbContext
     public DbSet<EncerramentoMensal> EncerramentosMensais => Set<EncerramentoMensal>();
     public DbSet<EncerramentoCentroCusto> EncerramentosCentrosCusto => Set<EncerramentoCentroCusto>();
     public DbSet<ImportacaoLog> ImportacoesLog => Set<ImportacaoLog>();
+    public DbSet<UsuarioCentroCustoVisualizacao> UsuariosCentrosCustoVisualizacao => Set<UsuarioCentroCustoVisualizacao>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -39,6 +40,13 @@ public class AppDbContext : DbContext
             .WithMany(s => s.Usuarios)
             .HasForeignKey(u => u.CentroCustoId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        // Gestor Titular do Centro de Custo
+        modelBuilder.Entity<CentroCusto>()
+            .HasOne(c => c.GestorTitular)
+            .WithMany()
+            .HasForeignKey(c => c.GestorTitularId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         // Índice único no IdViagemParceiro para deduplicação na importação
         modelBuilder.Entity<Viagem>()
@@ -143,5 +151,23 @@ public class AppDbContext : DbContext
             .WithMany()
             .HasForeignKey(e => e.GestorTitularId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        // Centros de custo autorizados para visualização (somente leitura)
+        modelBuilder.Entity<UsuarioCentroCustoVisualizacao>()
+            .ToTable("UsuariosCentrosCustoVisualizacao")
+            .HasIndex(e => new { e.UsuarioId, e.CentroCustoId })
+            .IsUnique();
+
+        modelBuilder.Entity<UsuarioCentroCustoVisualizacao>()
+            .HasOne(e => e.Usuario)
+            .WithMany(u => u.CentrosCustoVisualizacao)
+            .HasForeignKey(e => e.UsuarioId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<UsuarioCentroCustoVisualizacao>()
+            .HasOne(e => e.CentroCusto)
+            .WithMany(c => c.UsuariosVisualizacao)
+            .HasForeignKey(e => e.CentroCustoId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

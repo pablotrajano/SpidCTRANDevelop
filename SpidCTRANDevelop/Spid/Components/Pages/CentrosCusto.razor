@@ -27,7 +27,7 @@
 }
 else
 {
-    <div class="card shadow-sm mb-4" style="border: 2px solid rgba(111, 66, 193, 0.4);">
+    <div class="card shadow-sm mb-4" style="border: 2px solid rgba(111, 66, 193, 0.4); border-radius: 12px;">
         <div class="card-body">
             @if (carregando)
             {
@@ -41,8 +41,6 @@ else
             }
             else
             {
-
-
                 <div class="table-responsive">
                     <table class="table table-hover align-middle text-center">
                         <thead class="table-purple">
@@ -50,7 +48,7 @@ else
                                 <th class="text-center" style="width: 60px;">#</th>
                                 <th class="text-center">Centro de Custo</th>
                                 <th class="text-center">Gestor Titular</th>
-                                <th class="text-center">Gestor Substituto</th>
+                                <th class="text-center">Gestores Substitutos</th>
                                 <th class="text-center" style="width: 100px;">Ações</th>
                             </tr>
                         </thead>
@@ -60,16 +58,47 @@ else
                             }
                             @foreach (var cc in CentrosDeCustoFiltrados)
                             {
-                                var gestorTitular = cc.Usuarios.FirstOrDefault(u => u.Perfil == "Gestor Titular");
-                                var gestorSubstituto = cc.Usuarios.FirstOrDefault(u => u.Perfil == "Gestor Substituto");
+                                var titularNome = cc.GestorTitular?.Nome;
+                                var substitutos = cc.Usuarios
+                                    .Where(u => u.Id != cc.GestorTitularId && u.Ativo)
+                                    .OrderBy(u => u.Nome)
+                                    .ToList();
 
                                 <tr>
                                     <td class="text-muted">@index</td>
                                     <td class="fw-bold">@cc.Nome</td>
-                                    <td>@(gestorTitular?.Nome ?? "-")</td>
-                                    <td>@(gestorSubstituto?.Nome ?? "-")</td>
                                     <td>
-                                        <button class="btn btn-sm btn-outline-primary" title="Editar" @onclick="() => AbrirModalEdicao(cc)">
+                                        @if (!string.IsNullOrEmpty(titularNome))
+                                        {
+                                            <span class="d-inline-flex align-items-center gap-1 fw-semibold text-dark">
+                                                <Icon Name="crown" Size="14" Class="text-warning" style="color: #ffc107;" /> @titularNome
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small fst-italic">Sem titular</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (substitutos.Count > 0)
+                                        {
+                                            <div class="d-flex flex-wrap gap-1 justify-content-center">
+                                                @foreach (var sub in substitutos)
+                                                {
+                                                    <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-1"
+                                                          title="Gestor Substituto">
+                                                        <Icon Name="user-tie" Size="11" Class="text-secondary" /> @sub.Nome
+                                                    </span>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small fst-italic">Sem substitutos</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-primary" title="Editar Centro de Custo" @onclick="() => AbrirModalEdicao(cc)">
                                             <Icon Name="pen-to-square" Size="14" />
                                         </button>
                                     </td>
@@ -84,63 +113,117 @@ else
     </div>
 }
 
-@if (isModalAberto)
+@if (isModalAberto && ccEditando != null)
 {
-    <div class="modal d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-xl modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header" style="background-color: #6f42c1; color: white; border-bottom: 2px solid #5a32a3;">
-                    <h5 class="modal-title">Editar Centro de Custo</h5>
+    <div class="modal d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5); z-index: 1050;">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header" style="background: linear-gradient(135deg, #8554de, #6f42c1); color: white;">
+                    <h5 class="modal-title d-flex align-items-center gap-2">
+                        <Icon Name="pen-to-square" Size="18" /> Editar Centro de Custo
+                    </h5>
                     <button type="button" class="btn-close btn-close-white" @onclick="FecharModal" disabled="@salvando"></button>
                 </div>
-                <div class="modal-body">
-                    <div class="row g-3">
-                        <div class="col-12 col-md-4">
+                <div class="modal-body p-4">
+                    @if (!string.IsNullOrEmpty(mensagemErro))
+                    {
+                        <div class="alert alert-danger py-2 mb-3">@mensagemErro</div>
+                    }
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-md-6">
                             <label class="form-label fw-bold">Nome do Centro de Custo</label>
                             <input type="text" class="form-control" @bind="nomeEdicao" disabled="@(salvando || !isApenasAdmin)" />
                         </div>
 
-                        <div class="col-12 col-md-4">
-                            <label class="form-label fw-bold">Gestor Titular</label>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-bold d-flex align-items-center gap-1">
+                                <Icon Name="crown" Size="14" Class="text-warning" /> Gestor Titular
+                            </label>
                             <select class="form-select" @bind="titularIdEdicao" disabled="@salvando">
                                 <option value="0">-- Nenhum Gestor Titular --</option>
                                 @foreach (var u in usuariosGestores)
                                 {
-                                    bool emOutroSetor = u.CentroCustoId.HasValue && u.CentroCustoId.Value != ccEditando!.Id;
+                                    bool emOutroSetor = u.CentroCustoId.HasValue && u.CentroCustoId.Value != ccEditando.Id;
                                     <option value="@u.Id" disabled="@emOutroSetor">
                                         @u.Nome @(emOutroSetor ? "(Já em outro setor)" : "")
                                     </option>
                                 }
                             </select>
+                            <small class="text-muted">Responsável principal pelo fechamento mensal do setor.</small>
                         </div>
+                    </div>
 
-                        <div class="col-12 col-md-4">
-                            <label class="form-label fw-bold">Gestor Substituto</label>
-                            <select class="form-select" @bind="substitutoIdEdicao" disabled="@salvando">
-                                <option value="0">-- Nenhum Gestor Substituto --</option>
-                                @foreach (var u in usuariosGestores)
+                    <div class="border-top pt-3">
+                        <label class="form-label fw-bold d-flex align-items-center justify-content-between mb-2">
+                            <span class="d-flex align-items-center gap-1">
+                                <Icon Name="users" Size="16" Class="text-primary" /> Gestores Substitutos (@substitutosIdsEdicao.Count)
+                            </span>
+                            <span class="text-muted small">Podem atestar viagens em substituição ao titular</span>
+                        </label>
+
+                        @if (substitutosIdsEdicao.Count == 0)
+                        {
+                            <div class="alert alert-light border text-muted small fst-italic py-2 mb-3">
+                                Nenhum gestor substituto vinculado a este centro de custo.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="list-group mb-3">
+                                @foreach (var subId in substitutosIdsEdicao)
                                 {
-                                    bool emOutroSetor = u.CentroCustoId.HasValue && u.CentroCustoId.Value != ccEditando!.Id;
-                                    <option value="@u.Id" disabled="@emOutroSetor">
-                                        @u.Nome @(emOutroSetor ? "(Já em outro setor)" : "")
-                                    </option>
+                                    var subUser = usuariosGestores.FirstOrDefault(u => u.Id == subId);
+                                    <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <Icon Name="user-tie" Size="14" Class="text-secondary" />
+                                            <strong>@(subUser?.Nome ?? $"Usuário #{subId}")</strong>
+                                            @if (subId == titularIdEdicao)
+                                            {
+                                                <span class="badge bg-warning text-dark small">Aviso: já marcado como titular</span>
+                                            }
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2"
+                                                @onclick="() => RemoverSubstituto(subId)" disabled="@salvando" title="Remover substituto deste setor">
+                                            ✕ Remover
+                                        </button>
+                                    </div>
                                 }
-                            </select>
+                            </div>
+                        }
+
+                        <!-- Bloco para Adicionar Novo Substituto -->
+                        <div class="card bg-light border-0 p-3">
+                            <label class="form-label small fw-semibold text-muted mb-1">Adicionar Novo Gestor Substituto:</label>
+                            <div class="d-flex gap-2">
+                                <select class="form-select" @bind="novoSubstitutoIdParaAdicionar" disabled="@salvando">
+                                    <option value="0">-- Selecione um gestor para adicionar como substituto --</option>
+                                    @foreach (var u in usuariosGestores.Where(u => u.Id != titularIdEdicao && !substitutosIdsEdicao.Contains(u.Id)))
+                                    {
+                                        bool emOutroSetor = u.CentroCustoId.HasValue && u.CentroCustoId.Value != ccEditando.Id;
+                                        <option value="@u.Id" disabled="@emOutroSetor">
+                                            @u.Nome @(emOutroSetor ? "(Já em outro setor)" : "")
+                                        </option>
+                                    }
+                                </select>
+                                <button type="button" class="btn btn-outline-purple text-nowrap d-flex align-items-center gap-1"
+                                        @onclick="AdicionarSubstituto"
+                                        disabled="@(novoSubstitutoIdParaAdicionar == 0 || salvando)">
+                                    <Icon Name="plus" Size="13" /> Adicionar
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer justify-content-center gap-2">
-                    <button class="btn btn-outline-secondary d-flex align-items-center gap-2" @onclick="InverterGestores" disabled="@salvando" title="Inverter Gestor Titular e Substituto">
-                        <Icon Name="rotate-left" Size="14" /> Inverter Gestores
-                    </button>
-                    <button type="button" class="btn btn-primary d-flex align-items-center gap-2" @onclick="SalvarEdicao" disabled="@salvando">
+                <div class="modal-footer justify-content-end gap-2 bg-light">
+                    <button type="button" class="btn btn-secondary" @onclick="FecharModal" disabled="@salvando">Cancelar</button>
+                    <button type="button" class="btn btn-purple d-flex align-items-center gap-2" @onclick="SalvarEdicao" disabled="@salvando">
                         @if (salvando)
                         {
                             <span class="spinner-border spinner-border-sm"></span>
                         }
                         Salvar mudanças
                     </button>
-                    <button type="button" class="btn btn-secondary" @onclick="FecharModal" disabled="@salvando">Cancelar</button>
                 </div>
             </div>
         </div>
@@ -164,8 +247,8 @@ else
 
             return centrosDeCusto.Where(cc =>
                 cc.Nome.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase) ||
-                cc.Usuarios.Any(u => (u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto") && 
-                                     u.Nome.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase))
+                (cc.GestorTitular != null && cc.GestorTitular.Nome.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase)) ||
+                cc.Usuarios.Any(u => u.Nome.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase))
             );
         }
     }
@@ -173,10 +256,12 @@ else
     // Estado do Modal
     private bool isModalAberto = false;
     private bool salvando = false;
+    private string mensagemErro = "";
     private CentroCusto? ccEditando = null;
     private string nomeEdicao = "";
     private int titularIdEdicao = 0;
-    private int substitutoIdEdicao = 0;
+    private List<int> substitutosIdsEdicao = new();
+    private int novoSubstitutoIdParaAdicionar = 0;
 
     protected override async Task OnInitializedAsync()
     {
@@ -200,16 +285,17 @@ else
         try
         {
             var dados = await Db.CentrosCusto
+                .Include(c => c.GestorTitular)
                 .Include(c => c.Usuarios)
                 .ToListAsync();
 
-            // Ordenação: 1º Ambos Gestores | 2º Apenas Titular | 3º Sem gestores / Apenas substituto
-            centrosDeCusto = dados.OrderByDescending(c => 
+            // Ordenação: 1º Com Titular e Substitutos | 2º Apenas Titular | 3º Outros
+            centrosDeCusto = dados.OrderByDescending(c =>
             {
-                bool temTitular = c.Usuarios.Any(u => u.Perfil == "Gestor Titular");
-                bool temSubstituto = c.Usuarios.Any(u => u.Perfil == "Gestor Substituto");
-                
-                if (temTitular && temSubstituto) return 3;
+                bool temTitular = c.GestorTitularId.HasValue;
+                bool temSubstitutos = c.Usuarios.Any(u => u.Id != c.GestorTitularId);
+
+                if (temTitular && temSubstitutos) return 3;
                 if (temTitular) return 2;
                 return 1;
             }).ThenBy(c => c.Nome).ToList();
@@ -222,12 +308,14 @@ else
 
     private async Task CarregarUsuariosGestores()
     {
-        // Pega apenas gestores comuns e Central Ateste
+        // Pega gestores aptos (Gestor, Gestor Central Ateste e legados caso existam)
         usuariosGestores = await Db.Usuarios
-            .Where(u => u.Perfil == "Gestor Titular" || 
-                        u.Perfil == "Gestor Substituto" || 
-                        u.Perfil == "Gestor Sem Setor" || 
-                        u.Perfil == "Gestor Central Ateste")
+            .Where(u => u.Ativo && !u.IsTeste &&
+                       (u.Perfil == "Gestor" ||
+                        u.Perfil == "Gestor Central Ateste" ||
+                        u.Perfil == "Gestor Titular" ||
+                        u.Perfil == "Gestor Substituto" ||
+                        u.Perfil == "Gestor Sem Setor"))
             .OrderBy(u => u.Nome)
             .ToListAsync();
     }
@@ -236,21 +324,42 @@ else
     {
         ccEditando = cc;
         nomeEdicao = cc.Nome;
-        
-        var titular = cc.Usuarios.FirstOrDefault(u => u.Perfil == "Gestor Titular");
-        var substituto = cc.Usuarios.FirstOrDefault(u => u.Perfil == "Gestor Substituto");
+        mensagemErro = "";
+        novoSubstitutoIdParaAdicionar = 0;
 
-        titularIdEdicao = titular?.Id ?? 0;
-        substitutoIdEdicao = substituto?.Id ?? 0;
+        titularIdEdicao = cc.GestorTitularId ?? 0;
+
+        // Todos os usuários vinculados que não são o titular entram como substitutos
+        substitutosIdsEdicao = cc.Usuarios
+            .Where(u => u.Id != cc.GestorTitularId)
+            .Select(u => u.Id)
+            .Distinct()
+            .ToList();
 
         isModalAberto = true;
     }
 
-    private void InverterGestores()
+    private void AdicionarSubstituto()
     {
-        var temp = titularIdEdicao;
-        titularIdEdicao = substitutoIdEdicao;
-        substitutoIdEdicao = temp;
+        if (novoSubstitutoIdParaAdicionar == 0) return;
+        if (novoSubstitutoIdParaAdicionar == titularIdEdicao)
+        {
+            mensagemErro = "Este gestor já está selecionado como Titular do setor.";
+            return;
+        }
+
+        if (!substitutosIdsEdicao.Contains(novoSubstitutoIdParaAdicionar))
+        {
+            substitutosIdsEdicao.Add(novoSubstitutoIdParaAdicionar);
+            mensagemErro = "";
+        }
+
+        novoSubstitutoIdParaAdicionar = 0;
+    }
+
+    private void RemoverSubstituto(int id)
+    {
+        substitutosIdsEdicao.Remove(id);
     }
 
     private void FecharModal()
@@ -258,68 +367,79 @@ else
         if (salvando) return;
         isModalAberto = false;
         ccEditando = null;
+        substitutosIdsEdicao.Clear();
+        mensagemErro = "";
     }
 
     private async Task SalvarEdicao()
     {
         if (ccEditando == null) return;
-        
-        // Evita titular e substituto sendo a mesma pessoa (se não for "Nenhum")
-        if (titularIdEdicao != 0 && titularIdEdicao == substitutoIdEdicao)
+
+        // Se o titular estiver na lista de substitutos, remove da lista de substitutos automaticamente
+        if (titularIdEdicao != 0 && substitutosIdsEdicao.Contains(titularIdEdicao))
         {
-            return; // Idealmente exibir erro na UI
+            substitutosIdsEdicao.Remove(titularIdEdicao);
         }
 
         salvando = true;
+        mensagemErro = "";
         StateHasChanged();
 
         try
         {
-            // 1. Atualizar o Nome do Centro de Custo
-            var ccDb = await Db.CentrosCusto.Include(c => c.Usuarios).FirstOrDefaultAsync(c => c.Id == ccEditando.Id);
+            // 1. Buscar Centro de Custo no banco com usuários
+            var ccDb = await Db.CentrosCusto
+                .Include(c => c.Usuarios)
+                .FirstOrDefaultAsync(c => c.Id == ccEditando.Id);
+
             if (ccDb == null) return;
 
+            // 2. Atualizar Nome e Titular
             ccDb.Nome = nomeEdicao;
+            ccDb.GestorTitularId = titularIdEdicao > 0 ? titularIdEdicao : null;
 
-            // 2. Resolver Gestores Antigos (Desvincular quem saiu)
+            // 3. Conjunto de todos os usuários que agora pertencem a este setor
+            var todosIdsDoSetor = new HashSet<int>(substitutosIdsEdicao);
+            if (titularIdEdicao > 0)
+            {
+                todosIdsDoSetor.Add(titularIdEdicao);
+            }
+
+            // 4. Desvincular gestores que foram removidos deste setor
             var antigosGestores = ccDb.Usuarios.ToList();
             foreach (var antigo in antigosGestores)
             {
-                if (antigo.Id != titularIdEdicao && antigo.Id != substitutoIdEdicao)
+                if (!todosIdsDoSetor.Contains(antigo.Id))
                 {
                     antigo.CentroCustoId = null;
-                    antigo.Perfil = "Gestor Sem Setor";
                 }
             }
 
-            // 3. Atualizar/Vincular Novos Gestores
-            if (titularIdEdicao != 0)
+            // 5. Vincular novos gestores ao setor e unificar perfil para "Gestor"
+            foreach (var id in todosIdsDoSetor)
             {
-                var titular = await Db.Usuarios.FindAsync(titularIdEdicao);
-                if (titular != null)
+                var u = await Db.Usuarios.FindAsync(id);
+                if (u != null)
                 {
-                    titular.CentroCustoId = ccDb.Id;
-                    titular.Perfil = "Gestor Titular";
-                }
-            }
-
-            if (substitutoIdEdicao != 0)
-            {
-                var substituto = await Db.Usuarios.FindAsync(substitutoIdEdicao);
-                if (substituto != null)
-                {
-                    substituto.CentroCustoId = ccDb.Id;
-                    substituto.Perfil = "Gestor Substituto";
+                    u.CentroCustoId = ccDb.Id;
+                    if (u.Perfil != "Admin" && u.Perfil != "Gestor Central Ateste" && u.Perfil != "Gestor Central Padrão")
+                    {
+                        u.Perfil = "Gestor";
+                    }
                 }
             }
 
             await Db.SaveChangesAsync();
-            
-            // Recarrega os dados para a tabela
+
+            // Recarregar tabela e lista de gestores
             await CarregarDados();
             await CarregarUsuariosGestores();
-            
+
             FecharModal();
+        }
+        catch (Exception ex)
+        {
+            mensagemErro = $"Erro ao salvar alterações: {ex.Message}";
         }
         finally
         {

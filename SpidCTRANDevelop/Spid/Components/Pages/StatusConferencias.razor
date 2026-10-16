@@ -335,7 +335,7 @@ else
                                                                 {
                                                                     <div class="list-group-item d-flex justify-content-between align-items-center">
                                                                         <div class="d-flex align-items-center gap-3">
-                                                                            @if (h.Usuario.Perfil == "Gestor Titular")
+                                                                            @if (h.CentroCusto?.GestorTitularId == h.UsuarioId || h.Usuario.Perfil == "Gestor Titular")
                                                                             {
                                                                                 <Icon Name="crown" Size="20" class="text-warning" title="Gestor Titular" />
                                                                             }
@@ -861,6 +861,7 @@ else
         historicoCentroCustoNome = s.CentroCustoNome;
         historicoAtual = await Db.ConferenciasMensais
             .Include(c => c.Usuario)
+            .Include(c => c.CentroCusto)
             .Where(c => c.CentroCustoId == s.CentroCustoId && c.Ano == anoSelecionado && c.Mes == mesSelecionado)
             .OrderByDescending(c => c.DataConfirmacao)
             .ToListAsync();
@@ -948,7 +949,7 @@ else
         // 3. Gestor Substituto
         var gestoresAptos = await Db.Usuarios
             .Where(u => u.CentroCustoId.HasValue && u.Ativo && !u.IsTeste &&
-                        (u.Perfil == "Gestor Central Ateste" || u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto"))
+                        (u.Perfil == "Gestor Central Ateste" || u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto" || u.Perfil == "Gestor"))
             .Select(u => new { u.CentroCustoId, u.Nome, u.Perfil, u.Cpf })
             .ToListAsync();
 
@@ -998,7 +999,7 @@ else
                 g => g.Select(x => NormalizarCpf(x.Cpf)).Where(x => !string.IsNullOrEmpty(x)).ToHashSet()
             );
 
-        var todosCentrosCusto = await Db.CentrosCusto.ToListAsync();
+        var todosCentrosCusto = await Db.CentrosCusto.Include(c => c.GestorTitular).ToListAsync();
 
         // Confirmações do mês (pegar a mais recente)
         var confirmacoes = await Db.ConferenciasMensais
@@ -1056,7 +1057,7 @@ else
             }
             else
             {
-                gestorResponsavel = gestorPorCentroCusto.GetValueOrDefault(c.Id) ?? "";
+                gestorResponsavel = c.GestorTitular?.Nome ?? gestorPorCentroCusto.GetValueOrDefault(c.Id) ?? "";
             }
 
             return new CentroCustoStatusDto
@@ -1128,10 +1129,10 @@ else
             }
 
             // ── Gravar snapshot dos gestores titulares por centro de custo ──
-            var todosCentrosParaSnapshot = await Db.CentrosCusto.ToListAsync();
+            var todosCentrosParaSnapshot = await Db.CentrosCusto.Include(c => c.GestorTitular).ToListAsync();
             var gestoresParaSnapshot = await Db.Usuarios
                 .Where(u => u.CentroCustoId.HasValue && u.Ativo && !u.IsTeste &&
-                            (u.Perfil == "Gestor Central Ateste" || u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto"))
+                            (u.Perfil == "Gestor Central Ateste" || u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto" || u.Perfil == "Gestor"))
                 .ToListAsync();
 
             var titularPorCC = gestoresParaSnapshot
@@ -1154,7 +1155,7 @@ else
             var agoraEncerramentoSnapshot = DateTime.Now;
             foreach (var cc in todosCentrosParaSnapshot)
             {
-                var titular = titularPorCC.GetValueOrDefault(cc.Id);
+                var titular = cc.GestorTitular ?? titularPorCC.GetValueOrDefault(cc.Id);
                 Db.EncerramentosCentrosCusto.Add(new EncerramentoCentroCusto
                 {
                     Ano = anoSelecionado,
@@ -1467,7 +1468,7 @@ StringComparison.OrdinalIgnoreCase)) ||
             // Identificar gestores (Titular e Substituto) deste Centro de Custo específico
             var gestoresDoCentro = await Db.Usuarios
                 .Where(u => u.CentroCustoId == h.CentroCustoId && u.Ativo && !u.IsTeste &&
-                            (u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto"))
+                            (u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto" || u.Perfil == "Gestor"))
                 .Select(u => new { u.Id, u.Cpf })
                 .ToListAsync();
 

@@ -60,14 +60,9 @@ else
                         
                         <select class="form-select text-center" style="height: 34px; border-radius: 8px; width: 160px; padding-top: 0; padding-bottom: 0;" 
                                 @bind="subtipoSelecionado" @bind:after="AplicarFiltrosEOrdenacao"
-                                disabled="@(perfilSelecionado == "Todos" || perfilSelecionado == "Admin")">
+                                disabled="@(perfilSelecionado != "Gestores Centrais")">
                             <option value="Todos">Todos</option>
-                            @if (perfilSelecionado == "Gestores")
-                            {
-                                <option value="Titular">Titular(es)</option>
-                                <option value="Substituto">Substituto(s)</option>
-                            }
-                            else if (perfilSelecionado == "Gestores Centrais")
+                            @if (perfilSelecionado == "Gestores Centrais")
                             {
                                 <option value="Padrão">Padrão</option>
                                 <option value="Ateste">Ateste</option>
@@ -120,6 +115,7 @@ else
                         <th class="text-center">Ponto</th>
                         <th class="text-center">E-mail</th>
                         <th class="text-center">Centro de Custo</th>
+                        <th class="text-center">Função</th>
                         <th class="text-center">Status</th>
                         <th class="text-center">Ações</th>
                     </tr>
@@ -149,7 +145,32 @@ else
                             </td>
                             <td class="text-center"><code>@u.Ponto</code></td>
                             <td class="text-center">@u.Email</td>
-                            <td class="text-center">@(u.CentroCusto?.Nome ?? "—")</td>
+                            <td class="text-center">@(u.CentroCusto?.Nome ?? (centrosTitularPorUsuario.TryGetValue(u.Id, out var ccNome) ? ccNome : "—"))</td>
+                            <td class="text-center">
+                                @{
+                                    var funcao = ObterFuncaoGestor(u);
+                                }
+                                @if (funcao == "Titular")
+                                {
+                                    <span class="badge text-white d-inline-flex align-items-center gap-1" style="background-color: #6f42c1;">
+                                        <Icon Name="crown" Size="13" Class="text-warning" style="color: #ffc107;" /> Titular
+                                    </span>
+                                }
+                                else if (funcao == "Substituto")
+                                {
+                                    <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-1">
+                                        <Icon Name="user-tie" Size="11" Class="text-secondary" /> Substituto
+                                    </span>
+                                }
+                                else if (funcao == "Sem Setor")
+                                {
+                                    <span class="text-muted small fst-italic">Sem Setor</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
                             <td class="text-center">
                                 <span class="badge @(u.Ativo ? "bg-success" : "bg-secondary")">
                                     @(u.Ativo ? "Ativo" : "Inativo")
@@ -183,6 +204,8 @@ else
 @code {
     private List<Usuario>? todosUsuarios;
     private List<Usuario>? usuarios;
+    private HashSet<int> titularesIds = new();
+    private Dictionary<int, string> centrosTitularPorUsuario = new();
     private bool isAdmin;
     private string filtroPesquisa = "";
     private string perfilSelecionado = "Todos";
@@ -213,10 +236,10 @@ else
             perfilSelecionado = "Gestores Centrais";
             subtipoSelecionado = perfilLogado.Replace("Gestor Central ", "");
         }
-        else if (perfilLogado.StartsWith("Gestor "))
+        else if (perfilLogado == "Gestor" || perfilLogado.StartsWith("Gestor "))
         {
             perfilSelecionado = "Gestores";
-            subtipoSelecionado = perfilLogado.Replace("Gestor ", "");
+            subtipoSelecionado = "Todos";
         }
 
         await CarregarUsuarios();
@@ -228,6 +251,16 @@ else
             .Include(u => u.CentroCusto)
             .ToListAsync();
 
+        var centrosComTitular = await Db.CentrosCusto
+            .Where(cc => cc.GestorTitularId != null)
+            .Select(cc => new { cc.GestorTitularId, cc.Nome })
+            .ToListAsync();
+
+        titularesIds = centrosComTitular.Select(c => c.GestorTitularId!.Value).ToHashSet();
+        centrosTitularPorUsuario = centrosComTitular
+            .GroupBy(c => c.GestorTitularId!.Value)
+            .ToDictionary(g => g.Key, g => g.First().Nome);
+
         var perfilLogado = UserSession.UsuarioLogado!.Perfil;
         if (perfilLogado != "Admin")
         {
@@ -237,6 +270,23 @@ else
         todosUsuarios = usuariosQuery;
 
         AplicarFiltrosEOrdenacao();
+    }
+
+    private string ObterFuncaoGestor(Usuario u)
+    {
+        if (u.Perfil != "Gestor" && !u.Perfil.StartsWith("Gestor"))
+            return "";
+
+        if (u.Perfil == "Gestor Central Padrão")
+            return "";
+
+        if (titularesIds.Contains(u.Id) || (u.CentroCusto != null && u.CentroCusto.GestorTitularId == u.Id) || u.Perfil == "Gestor Titular")
+            return "Titular";
+
+        if (u.CentroCustoId != null && u.CentroCustoId > 0)
+            return "Substituto";
+
+        return "Sem Setor";
     }
 
     private bool PodeEditar(Usuario alvo)
@@ -253,7 +303,7 @@ else
         
         if (perfilLogado == "Gestor Central Padrão")
         {
-            return alvo.Perfil == "Gestor Titular" || alvo.Perfil == "Gestor Substituto" || alvo.Perfil == "Gestor Sem Setor";
+            return alvo.Perfil == "Gestor" || alvo.Perfil == "Gestor Titular" || alvo.Perfil == "Gestor Substituto" || alvo.Perfil == "Gestor Sem Setor";
         }
         
         return false;
@@ -264,6 +314,7 @@ else
         "Admin" => 1,
         "Gestor Central Ateste" => 2,
         "Gestor Central Padrão" => 3,
+        "Gestor" => 4,
         "Gestor Titular" => 4,
         "Gestor Substituto" => 5,
         "Colaborador" => 6,
@@ -309,6 +360,8 @@ else
                     (!string.IsNullOrEmpty(termoDigitos) && new string(u.Cpf.Where(char.IsDigit).ToArray()).Contains(termoDigitos))
                 )) ||
                 (u.CentroCusto != null && u.CentroCusto.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                (centrosTitularPorUsuario.TryGetValue(u.Id, out var ccNome) && ccNome.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                ObterFuncaoGestor(u).Contains(termo, StringComparison.OrdinalIgnoreCase) ||
                 u.Perfil.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
                 (u.Ativo ? "Ativo" : "Inativo").Contains(termo, StringComparison.OrdinalIgnoreCase)
             );
@@ -319,10 +372,7 @@ else
         {
             if (perfilSelecionado == "Gestores")
             {
-                if (subtipoSelecionado == "Todos")
-                    query = query.Where(u => u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto" || u.Perfil == "Gestor Sem Setor");
-                else
-                    query = query.Where(u => u.Perfil == $"Gestor {subtipoSelecionado}");
+                query = query.Where(u => u.Perfil == "Gestor" || u.Perfil == "Gestor Titular" || u.Perfil == "Gestor Substituto" || u.Perfil == "Gestor Sem Setor");
             }
             else if (perfilSelecionado == "Gestores Centrais")
             {

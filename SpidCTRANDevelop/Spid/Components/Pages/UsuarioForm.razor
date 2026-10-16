@@ -91,19 +91,13 @@ else
                     <div class="col-6">
                         <label class="form-label">Tipo de Gestor</label>
                         <InputSelect @bind-Value="subtipoPerfil" class="form-select"
-                                     disabled="@(grupoPerfil != "Gestor" && grupoPerfil != "Gestor Central")">
+                                     @bind-Value:after="OnSubtipoPerfilChanged"
+                                     disabled="@(grupoPerfil != "Gestor Central")">
                             <option value="">Selecione...</option>
-                            @if (grupoPerfil == "Gestor")
-                            {
-                                <option value="Titular">Titular</option>
-                                <option value="Substituto">Substituto</option>
-                                <option value="Sem Setor">Sem Setor</option>
-                            }
-                            else if (grupoPerfil == "Gestor Central")
+                            @if (grupoPerfil == "Gestor Central")
                             {
                                 <option value="Padrão">Padrão</option>
-                                @if (UserSession.UsuarioLogado!.Perfil == "Admin" || UserSession.UsuarioLogado!.Perfil ==
-              "Gestor Central Ateste")
+                                @if (UserSession.UsuarioLogado!.Perfil == "Admin" || UserSession.UsuarioLogado!.Perfil == "Gestor Central Ateste")
                                 {
                                     <option value="Ateste">Ateste</option>
                                 }
@@ -113,9 +107,21 @@ else
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">Centro de Custo</label>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label mb-0">Centro de Custo</label>
+                        <div class="form-check mb-0">
+                            <InputCheckbox @bind-Value="semSetor" class="form-check-input" id="semSetorCheck"
+                                           disabled="@(grupoPerfil != "Gestor")"
+                                           @bind-Value:after="OnSemSetorChanged" />
+                            <label class="form-check-label user-select-none @(grupoPerfil != "Gestor" ? "text-muted" : "")"
+                                   for="semSetorCheck"
+                                   style="@(grupoPerfil == "Gestor" ? "cursor: pointer;" : "")">
+                                Sem Setor
+                            </label>
+                        </div>
+                    </div>
                     <InputSelect @bind-Value="centroCustoId" class="form-select"
-                                 disabled="@( (grupoPerfil != "Gestor" && grupoPerfil != "Colaborador" && (grupoPerfil != "Gestor Central" || subtipoPerfil != "Ateste")) || (grupoPerfil == "Gestor" && subtipoPerfil == "Sem Setor") )">
+                                 disabled="@(semSetor || (grupoPerfil != "Gestor" && grupoPerfil != "Colaborador" && (grupoPerfil != "Gestor Central" || subtipoPerfil != "Ateste")))">
                         <option value="0">Selecione...</option>
                         @if (centrosCusto is not null)
                         {
@@ -126,6 +132,56 @@ else
                         }
                     </InputSelect>
                 </div>
+
+                @if (grupoPerfil == "Gestor")
+                {
+                    <div class="card p-3 mb-3 border-0" style="background-color: #f8f9fa; border: 1px dashed rgba(111, 66, 193, 0.4) !important; border-radius: 12px;">
+                        <label class="form-label fw-bold d-flex align-items-center justify-content-between mb-1">
+                            <span class="d-flex align-items-center gap-1">
+                                <Icon Name="magnifying-glass" Size="14" Class="text-purple" /> Centros de Custo para Visualização (Somente Leitura)
+                            </span>
+                            <span class="badge bg-purple text-white">@centrosVisualizacaoIds.Count @(centrosVisualizacaoIds.Count == 1 ? "setor" : "setores")</span>
+                        </label>
+                        <p class="text-muted small mb-2">
+                            Permite acompanhar e auditar viagens de outros centros de custo, sem permissão para atestar ou contestar.
+                        </p>
+
+                        @if (centrosVisualizacaoIds.Count > 0)
+                        {
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                @foreach (var ccId in centrosVisualizacaoIds)
+                                {
+                                    var ccObj = centrosCusto?.FirstOrDefault(c => c.Id == ccId);
+                                    <span class="badge bg-white text-dark border d-inline-flex align-items-center gap-2 py-2 px-3 shadow-sm" style="font-size: 13px;">
+                                        <span class="text-secondary">👁️</span>
+                                        <strong>@(ccObj?.Nome ?? $"Centro #{ccId}")</strong>
+                                        <button type="button" class="btn-close" style="font-size: 9px;"
+                                                @onclick="() => RemoverCentroVisualizacao(ccId)"
+                                                title="Remover permissão de visualização"></button>
+                                    </span>
+                                }
+                            </div>
+                        }
+
+                        <div class="d-flex gap-2">
+                            <select class="form-select" @bind="novoCentroVisualizacaoId" disabled="@salvando">
+                                <option value="0">Selecione um centro de custo para adicionar...</option>
+                                @if (centrosCusto is not null)
+                                {
+                                    @foreach (var cc in centrosCusto.Where(c => (centroCustoId == 0 || c.Id != centroCustoId) && !centrosVisualizacaoIds.Contains(c.Id)))
+                                    {
+                                        <option value="@cc.Id">@cc.Nome</option>
+                                    }
+                                }
+                            </select>
+                            <button type="button" class="btn btn-outline-primary text-nowrap d-flex align-items-center gap-1"
+                                    @onclick="AdicionarCentroVisualizacao"
+                                    disabled="@(novoCentroVisualizacaoId == 0 || salvando)">
+                                <Icon Name="user-plus" Size="14" /> Adicionar
+                            </button>
+                        </div>
+                    </div>
+                }
 
                 @if (!editando)
                 {
@@ -273,7 +329,10 @@ else
     private string? cpf;
     private string grupoPerfil = "";
     private string subtipoPerfil = "";
+    private bool semSetor;
     private int centroCustoId;
+    private List<int> centrosVisualizacaoIds = new();
+    private int novoCentroVisualizacaoId;
     private bool ativo = true;
     private bool isTeste = false;
 
@@ -310,7 +369,7 @@ else
 
             bool podeEditar = eEleMesmo || perfilLogado == "Admin" ||
                              (perfilLogado == "Gestor Central Ateste" && perfilAlvo != "Admin" && perfilAlvo != "Gestor Central Ateste") ||
-                             (perfilLogado == "Gestor Central Padrão" && (perfilAlvo == "Gestor Titular" || perfilAlvo == "Gestor Substituto" || perfilAlvo == "Gestor Sem Setor"));
+                             (perfilLogado == "Gestor Central Padrão" && (perfilAlvo == "Gestor" || perfilAlvo == "Gestor Titular" || perfilAlvo == "Gestor Substituto" || perfilAlvo == "Gestor Sem Setor"));
             
             if (!podeEditar)
             {
@@ -327,31 +386,74 @@ else
             {
                 grupoPerfil = usuarioEditando.Perfil;
                 subtipoPerfil = "";
+                semSetor = false;
             }
             else if (usuarioEditando.Perfil.StartsWith("Gestor Central "))
             {
                 grupoPerfil = "Gestor Central";
                 subtipoPerfil = usuarioEditando.Perfil.Replace("Gestor Central ", "");
+                semSetor = false;
             }
-            else if (usuarioEditando.Perfil.StartsWith("Gestor "))
+            else if (usuarioEditando.Perfil == "Gestor" || usuarioEditando.Perfil.StartsWith("Gestor "))
             {
                 grupoPerfil = "Gestor";
-                subtipoPerfil = usuarioEditando.Perfil.Replace("Gestor ", "");
+                subtipoPerfil = "";
+                semSetor = usuarioEditando.Perfil == "Gestor Sem Setor" || (usuarioEditando.CentroCustoId == null || usuarioEditando.CentroCustoId == 0);
             }
 
             centroCustoId = usuarioEditando.CentroCustoId ?? 0;
             ativo = usuarioEditando.Ativo;
             isTeste = usuarioEditando.IsTeste;
+
+            try
+            {
+                centrosVisualizacaoIds = await Db.UsuariosCentrosCustoVisualizacao
+                    .Where(v => v.UsuarioId == IdUsuario)
+                    .Select(v => v.CentroCustoId)
+                    .ToListAsync();
+            }
+            catch
+            {
+                centrosVisualizacaoIds = new List<int>();
+            }
         }
     }
 
     private void OnGrupoPerfilChanged()
     {
         subtipoPerfil = "";
+        semSetor = false;
+        if (grupoPerfil != "Gestor")
+        {
+            centrosVisualizacaoIds.Clear();
+            novoCentroVisualizacaoId = 0;
+        }
         if (grupoPerfil == "Admin")
         {
             centroCustoId = 0;
         }
+    }
+
+    private void OnSemSetorChanged()
+    {
+        if (semSetor)
+        {
+            centroCustoId = 0;
+        }
+    }
+
+    private void AdicionarCentroVisualizacao()
+    {
+        if (novoCentroVisualizacaoId > 0 && !centrosVisualizacaoIds.Contains(novoCentroVisualizacaoId))
+        {
+            centrosVisualizacaoIds.Add(novoCentroVisualizacaoId);
+            novoCentroVisualizacaoId = 0;
+        }
+    }
+
+    private void RemoverCentroVisualizacao(int ccId)
+    {
+        centrosVisualizacaoIds.Remove(ccId);
     }
 
     private void OnSubtipoPerfilChanged()
@@ -382,9 +484,9 @@ else
                 return;
             }
 
-            if ((grupoPerfil == "Gestor" || grupoPerfil == "Gestor Central") && string.IsNullOrWhiteSpace(subtipoPerfil))
+            if (grupoPerfil == "Gestor Central" && string.IsNullOrWhiteSpace(subtipoPerfil))
             {
-                erro = "Selecione o tipo específico de Gestor.";
+                erro = "Selecione o tipo específico de Gestor Central.";
                 return;
             }
 
@@ -404,7 +506,7 @@ else
             }
 
             var isGestorCentralPadrao = grupoPerfil == "Gestor Central" && subtipoPerfil == "Padrão";
-            var isGestorSemSetor = grupoPerfil == "Gestor" && subtipoPerfil == "Sem Setor";
+            var isGestorSemSetor = grupoPerfil == "Gestor" && semSetor;
 
             if (grupoPerfil != "Admin" && !isGestorCentralPadrao && !isGestorSemSetor && centroCustoId <= 0)
             {
@@ -424,9 +526,9 @@ else
             }
 
             bool eEleMesmoNoSalvar = editando && usuarioEditando?.Id == UserSession.UsuarioLogado?.Id;
-            if (UserSession.UsuarioLogado!.Perfil == "Gestor Central Padrão" && perfilFinal != "Gestor Titular" && perfilFinal != "Gestor Substituto" && perfilFinal != "Gestor Sem Setor" && !eEleMesmoNoSalvar)
+            if (UserSession.UsuarioLogado!.Perfil == "Gestor Central Padrão" && perfilFinal != "Gestor" && perfilFinal != "Gestor Titular" && perfilFinal != "Gestor Substituto" && perfilFinal != "Gestor Sem Setor" && !eEleMesmoNoSalvar)
             {
-                erro = "Gestores Centrais Padrão só podem gerenciar e criar perfis de Gestores comuns (Titular, Substituto ou Sem Setor).";
+                erro = "Gestores Centrais Padrão só podem gerenciar e criar perfis de Gestores comuns.";
                 return;
             }
 
@@ -458,6 +560,62 @@ else
                 }
 
                 await Db.SaveChangesAsync();
+
+                // Sincronizar Centros de Custo de Visualização
+                if (grupoPerfil == "Gestor")
+                {
+                    try
+                    {
+                        var vinculadosAtuais = await Db.UsuariosCentrosCustoVisualizacao
+                            .Where(v => v.UsuarioId == usuarioEditando.Id)
+                            .ToListAsync();
+
+                        var paraRemover = vinculadosAtuais
+                            .Where(v => !centrosVisualizacaoIds.Contains(v.CentroCustoId) || (centroCustoId > 0 && v.CentroCustoId == centroCustoId))
+                            .ToList();
+
+                        if (paraRemover.Count > 0)
+                        {
+                            Db.UsuariosCentrosCustoVisualizacao.RemoveRange(paraRemover);
+                        }
+
+                        var idsExistentes = vinculadosAtuais.Select(v => v.CentroCustoId).ToHashSet();
+                        foreach (var ccId in centrosVisualizacaoIds)
+                        {
+                            if (ccId != centroCustoId && !idsExistentes.Contains(ccId))
+                            {
+                                Db.UsuariosCentrosCustoVisualizacao.Add(new UsuarioCentroCustoVisualizacao
+                                {
+                                    UsuarioId = usuarioEditando.Id,
+                                    CentroCustoId = ccId,
+                                    DataConcessao = DateTime.UtcNow
+                                });
+                            }
+                        }
+
+                        await Db.SaveChangesAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"Aviso ao sincronizar setores de visualização: {ex.Message}");
+                    }
+                }
+                else
+                {
+                    try
+                    {
+                        var vinculadosAtuais = await Db.UsuariosCentrosCustoVisualizacao
+                            .Where(v => v.UsuarioId == usuarioEditando.Id)
+                            .ToListAsync();
+                        if (vinculadosAtuais.Count > 0)
+                        {
+                            Db.UsuariosCentrosCustoVisualizacao.RemoveRange(vinculadosAtuais);
+                            await Db.SaveChangesAsync();
+                        }
+                    }
+                    catch { }
+                }
+
                 sucesso = "Usuário atualizado com sucesso!";
             }
             else
@@ -479,6 +637,31 @@ else
 
                 Db.Usuarios.Add(novoUsuario);
                 await Db.SaveChangesAsync();
+
+                if (centrosVisualizacaoIds.Count > 0 && grupoPerfil == "Gestor")
+                {
+                    try
+                    {
+                        foreach (var ccId in centrosVisualizacaoIds)
+                        {
+                            if (ccId != novoUsuario.CentroCustoId)
+                            {
+                                Db.UsuariosCentrosCustoVisualizacao.Add(new UsuarioCentroCustoVisualizacao
+                                {
+                                    UsuarioId = novoUsuario.Id,
+                                    CentroCustoId = ccId,
+                                    DataConcessao = DateTime.UtcNow
+                                });
+                            }
+                        }
+                        await Db.SaveChangesAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"Aviso ao salvar setores de visualização: {ex.Message}");
+                    }
+                }
+
                 sucesso = "Usuário criado com sucesso!";
 
                 // Limpar campos
@@ -487,6 +670,9 @@ else
                 centroCustoId = 0;
                 ativo = true;
                 isTeste = false;
+                semSetor = false;
+                centrosVisualizacaoIds.Clear();
+                novoCentroVisualizacaoId = 0;
             }
         }
         catch (Exception ex)

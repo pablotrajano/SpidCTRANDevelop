@@ -29,4 +29,7 @@ public class Usuario
     // Centro de Custo ao qual o usuário pertence (gestores veem viagens do seu centro de custo)
     public int? CentroCustoId { get; set; }
     public CentroCusto? CentroCusto { get; set; }
+
+    // Centros de Custo adicionais autorizados para visualização (modo somente leitura)
+    public ICollection<UsuarioCentroCustoVisualizacao> CentrosCustoVisualizacao { get; set; } = new List<UsuarioCentroCustoVisualizacao>();
 }

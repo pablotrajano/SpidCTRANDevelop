@@ -9,7 +9,7 @@
 @inject UserSession UserSession
 @inject NavigationManager Nav
 
-<PageTitle>Gerenciar Usuários — SPID</PageTitle>
+<PageTitle>Gerenciar Usuários — E-Vai</PageTitle>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h3>
@@ -131,8 +131,9 @@ else
                                 }
                                 else
                                 {
-                                    <span class="badge text-white @(u.Perfil == "Admin" ? "bg-danger" : u.Perfil == "Gestor Central Padrão" ? "bg-warning" : u.Perfil == "Gestor Substituto" ? "bg-info" : "bg-primary")">
-                                        @u.Perfil
+                                    var perfilExibicao = ObterNomePerfilExibicao(u.Perfil);
+                                    <span class="badge text-white @(perfilExibicao == "Admin" ? "bg-danger" : perfilExibicao == "Gestor Central Padrão" ? "bg-warning" : "bg-primary")">
+                                        @perfilExibicao
                                     </span>
                                 }
                             </td>
@@ -272,6 +273,12 @@ else
         AplicarFiltrosEOrdenacao();
     }
 
+    private static string ObterNomePerfilExibicao(string perfil) => perfil switch
+    {
+        "Gestor Titular" or "Gestor Substituto" or "Gestor Sem Setor" => "Gestor",
+        _ => perfil
+    };
+
     private string ObterFuncaoGestor(Usuario u)
     {
         if (u.Perfil != "Gestor" && !u.Perfil.StartsWith("Gestor"))
@@ -280,7 +287,7 @@ else
         if (u.Perfil == "Gestor Central Padrão")
             return "";
 
-        if (titularesIds.Contains(u.Id) || (u.CentroCusto != null && u.CentroCusto.GestorTitularId == u.Id) || u.Perfil == "Gestor Titular")
+        if (titularesIds.Contains(u.Id) || (u.CentroCusto != null && u.CentroCusto.GestorTitularId == u.Id))
             return "Titular";
 
         if (u.CentroCustoId != null && u.CentroCustoId > 0)
@@ -309,15 +316,13 @@ else
         return false;
     }
 
-    private int ObterPesoPerfil(string perfil) => perfil switch
+    private int ObterPesoPerfil(string perfil) => ObterNomePerfilExibicao(perfil) switch
     {
         "Admin" => 1,
         "Gestor Central Ateste" => 2,
         "Gestor Central Padrão" => 3,
         "Gestor" => 4,
-        "Gestor Titular" => 4,
-        "Gestor Substituto" => 5,
-        "Colaborador" => 6,
+        "Colaborador" => 5,
         _ => 99
     };
 
@@ -362,6 +367,7 @@ else
                 (u.CentroCusto != null && u.CentroCusto.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
                 (centrosTitularPorUsuario.TryGetValue(u.Id, out var ccNome) && ccNome.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
                 ObterFuncaoGestor(u).Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                ObterNomePerfilExibicao(u.Perfil).Contains(termo, StringComparison.OrdinalIgnoreCase) ||
                 u.Perfil.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
                 (u.Ativo ? "Ativo" : "Inativo").Contains(termo, StringComparison.OrdinalIgnoreCase)
             );

@@ -9,7 +9,7 @@
 @inject UserSession UserSession
 @inject NavigationManager Nav
 
-<PageTitle>Status das Conferências — SPID</PageTitle>
+<PageTitle>Status das Conferências — E-Vai</PageTitle>
 
 <h3 class="mb-4">
     <Icon Name="clipboard-check" Size="24" Class="page-header-icon" /> Status das Conferências Mensais
@@ -335,7 +335,7 @@ else
                                                                 {
                                                                     <div class="list-group-item d-flex justify-content-between align-items-center">
                                                                         <div class="d-flex align-items-center gap-3">
-                                                                            @if (h.CentroCusto?.GestorTitularId == h.UsuarioId || h.Usuario.Perfil == "Gestor Titular")
+                                                                            @if (h.CentroCusto?.GestorTitularId == h.UsuarioId)
                                                                             {
                                                                                 <Icon Name="crown" Size="20" class="text-warning" title="Gestor Titular" />
                                                                             }

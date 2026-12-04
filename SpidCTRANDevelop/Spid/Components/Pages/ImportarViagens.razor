@@ -7,8 +7,9 @@
 @inject UserSession UserSession
 @inject ImportacaoService ImportacaoService
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
-<PageTitle>Importar Viagens — SPID</PageTitle>
+<PageTitle>Importar Viagens — E-Vai</PageTitle>
 
 <h3 class="mb-4"><Icon Name="file-import" Size="24" Class="page-header-icon" /> Importar Viagens</h3>
 
@@ -99,14 +100,82 @@ else
             }
         </div>
     }
+
+    @if (isAdmin)
+    {
+        <div class="card shadow-sm mb-4" style="border: 2px solid rgba(13, 110, 253, 0.4);">
+            <div class="card-body">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                    <h5 class="card-title mb-0 d-flex align-items-center gap-2 text-primary">
+                        <Icon Name="database" Size="20" Class="text-primary" />
+                        <strong>Backup do Banco de Dados (.bak)</strong>
+                    </h5>
+                    <span class="badge bg-primary text-white px-2 py-1" style="font-size: 11px;">Exclusivo Administradores</span>
+                </div>
+
+                <p class="text-muted mb-3">
+                    Gere uma cópia completa de segurança (<code>.bak</code>) do banco de dados do <strong>E-Vai</strong> e faça o download direto para o seu computador.
+                    O arquivo é gerado no formato nativo do SQL Server (<code>COPY_ONLY</code>, sem interferir em rotinas agendadas do servidor) e pode ser utilizado no script de restore local (<code>att_banco_spid_local.sh</code>).
+                </p>
+
+                @if (!string.IsNullOrEmpty(mensagemErroBackup))
+                {
+                    <div class="alert alert-danger mb-3 d-flex align-items-center justify-content-between">
+                        <div>
+                            <Icon Name="circle-xmark" Size="16" Class="text-danger me-1" />
+                            <strong>Erro:</strong> @mensagemErroBackup
+                        </div>
+                        <button type="button" class="btn-close" @onclick="() => mensagemErroBackup = null"></button>
+                    </div>
+                }
+
+                @if (!string.IsNullOrEmpty(mensagemSucessoBackup))
+                {
+                    <div class="alert alert-success mb-3 d-flex align-items-center justify-content-between">
+                        <div>
+                            <Icon Name="circle-check" Size="16" Class="text-success me-1" />
+                            @mensagemSucessoBackup
+                        </div>
+                        <button type="button" class="btn-close" @onclick="() => mensagemSucessoBackup = null"></button>
+                    </div>
+                }
+
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <button class="btn btn-primary d-inline-flex align-items-center gap-2 py-2 px-3 shadow-sm"
+                            @onclick="IniciarDownloadBackup"
+                            disabled="@gerandoBackup">
+                        @if (gerandoBackup)
+                        {
+                            <span class="spinner-border spinner-border-sm" role="status"></span>
+                            <span>Gerando backup no servidor...</span>
+                        }
+                        else
+                        {
+                            <Icon Name="download" Size="16" />
+                            <span>Gerar e Baixar Backup (.bak)</span>
+                        }
+                    </button>
+
+                    <span class="text-muted small">
+                        <Icon Name="clock" Size="13" Class="text-secondary" /> O download iniciará automaticamente após o SQL Server processar a cópia.
+                    </span>
+                </div>
+            </div>
+        </div>
+    }
 }
 
 @code {
     private bool temPermissao;
+    private bool isAdmin;
     private IBrowserFile? arquivoSelecionado;
     private bool processando;
     private ImportacaoResult? resultado;
     private ImportacaoLog? ultimoLog;
+
+    private bool gerandoBackup;
+    private string? mensagemErroBackup;
+    private string? mensagemSucessoBackup;
 
     protected override async Task OnInitializedAsync()
     {
@@ -115,6 +184,8 @@ else
             Nav.NavigateTo("/login", forceLoad: true);
             return;
         }
+
+        isAdmin = UserSession.UsuarioLogado?.Perfil == "Admin";
 
         // Verificar se o perfil do usuário tem acesso ao recurso "ImportarViagens"
         var perfil = UserSession.UsuarioLogado!.Perfil;
@@ -175,6 +246,30 @@ else
         }
     }
 
+
+    private async Task IniciarDownloadBackup()
+    {
+        gerandoBackup = true;
+        mensagemErroBackup = null;
+        mensagemSucessoBackup = null;
+        StateHasChanged();
+
+        try
+        {
+            await JS.InvokeVoidAsync("spidDownloadFile", "/api/admin/backup-database");
+            mensagemSucessoBackup = "Solicitação de backup enviada ao servidor! O download do arquivo .bak iniciará automaticamente em instantes.";
+        }
+        catch (Exception ex)
+        {
+            mensagemErroBackup = $"Não foi possível iniciar o download: {ex.Message}";
+        }
+        finally
+        {
+            await Task.Delay(4000);
+            gerandoBackup = false;
+            StateHasChanged();
+        }
+    }
     private static string FormatarTamanho(long bytes)
     {
         if (bytes < 1024) return $"{bytes} B";

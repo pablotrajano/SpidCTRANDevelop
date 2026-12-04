@@ -55,6 +55,7 @@ builder.Services.AddSignalR(options =>
 
 builder.Services.AddScoped<UserSession>();
 builder.Services.AddScoped<ImportacaoService>();
+builder.Services.AddScoped<DatabaseBackupService>();
 
 var sessionTimeoutMinutes = builder.Configuration.GetValue<int>("SessionTimeoutMinutes", 45);
 
@@ -233,7 +234,7 @@ app.MapGet("/login", (HttpContext ctx) =>
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Login - SPID</title>
+        <title>Login - E-Vai</title>
         <link rel="stylesheet" href="/bootstrap.min.css" />
         <link rel="icon" type="image/png" href="/spid_web.png" />
         <style>
@@ -341,9 +342,9 @@ app.MapGet("/login", (HttpContext ctx) =>
     <body>
         <main class="login-card">
             <div class="text-center mb-3">
-                <img src="/spid_web.png" alt="SPID Logo" style="max-width: 180px; width: 100%;" />
+                <img src="/spid_web.png" alt="E-Vai Logo" style="max-width: 180px; width: 100%;" />
             </div>
-            <h2 class="text-center mb-2">SPID</h2>
+            <h2 class="text-center mb-2">E-Vai</h2>
             <p class="text-center text-muted mb-4">Sistema de Gestão de Viagens</p>
             {{ERRO_HTML}}
             <form method="post" action="/do-login" autocomplete="on" data-enhance="false"
@@ -598,6 +599,54 @@ app.MapPost("/extend-session", async (HttpContext ctx) =>
     });
 
     return Results.Ok(new { ExpiresUtc = newExpiresUtc });
+}).DisableAntiforgery();
+
+app.MapGet("/api/admin/backup-database", async (
+    HttpContext ctx,
+    AppDbContext db,
+    DatabaseBackupService backupService,
+    ILoggerFactory loggerFactory) =>
+{
+    var logger = loggerFactory.CreateLogger("DatabaseBackupEndpoint");
+
+    if (ctx.User.Identity?.IsAuthenticated != true)
+    {
+        return Results.Unauthorized();
+    }
+
+    var userIdClaim = ctx.User.FindFirst("UserId")?.Value;
+    if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out var userId))
+    {
+        return Results.Unauthorized();
+    }
+
+    var usuario = await db.Usuarios.FindAsync(userId);
+    if (usuario == null || !usuario.Ativo || usuario.Perfil != "Admin")
+    {
+        return Results.Forbid();
+    }
+
+    try
+    {
+        logger.LogInformation("Admin {Nome} (Id {Id}) solicitou backup completo do banco de dados.", usuario.Nome, usuario.Id);
+        var result = await backupService.GerarBackupStreamAsync(ctx.RequestAborted);
+
+        return Results.File(
+            fileStream: result.Stream,
+            contentType: "application/octet-stream",
+            fileDownloadName: result.FileName,
+            enableRangeProcessing: true
+        );
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Falha ao gerar backup do banco de dados para download.");
+        return Results.Problem(
+            detail: ex.Message,
+            title: "Erro ao gerar backup do banco de dados",
+            statusCode: StatusCodes.Status500InternalServerError
+        );
+    }
 }).DisableAntiforgery();
 
 app.MapHealthChecks("/health");

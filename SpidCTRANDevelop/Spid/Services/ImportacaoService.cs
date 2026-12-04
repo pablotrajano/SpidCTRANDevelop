@@ -38,7 +38,32 @@ public class ImportacaoService
 
     private static string NormalizarNomeCentroCusto(string nome)
     {
-        return _aliasesCentroCusto.TryGetValue(nome, out var correto) ? correto : nome;
+        var limpo = nome.Trim();
+        return _aliasesCentroCusto.TryGetValue(limpo, out var correto) ? correto : limpo;
+    }
+
+    // -------------------------------------------------------------------------
+    // ALIASES / PADRONIZAÇÃO DE PARCEIROS DE VIAGEM
+    // Unifica variações de capitalização e nomenclaturas alternativas vindas
+    // das planilhas dos fornecedores (ex: "uber" -> "Uber", "noveNovePop" -> "99 App").
+    // -------------------------------------------------------------------------
+    private static readonly Dictionary<string, string> _aliasesParceiro =
+        new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["uber"] = "Uber",
+        ["vip"] = "Vip",
+        ["wappastuo"] = "WappaStuo",
+        ["wappa"] = "WappaStuo",
+        ["99 app"] = "99 App",
+        ["99pop"] = "99 App",
+        ["99"] = "99 App",
+        ["novenovepop"] = "99 App",
+    };
+
+    private static string NormalizarNomeParceiro(string nome)
+    {
+        var limpo = nome.Trim();
+        return _aliasesParceiro.TryGetValue(limpo, out var padronizado) ? padronizado : limpo;
     }
     // -------------------------------------------------------------------------
 
@@ -94,9 +119,20 @@ public class ImportacaoService
             .Select(v => new { v.IdViagemParceiro, TemHora = v.HoraSolicitacao != null })
             .ToDictionaryAsync(v => v.IdViagemParceiro, v => v.TemHora, StringComparer.OrdinalIgnoreCase);
 
-        // Cache de entidades para evitar consultas repetidas
-        var centrosCustoCache = await _db.CentrosCusto.ToDictionaryAsync(s => s.Nome);
-        var parceirosCache = await _db.Parceiros.ToDictionaryAsync(p => p.Nome);
+        // Cache de entidades (case-insensitive, preenchimento seguro contra duplicatas legadas)
+        var centrosCustoCache = new Dictionary<string, CentroCusto>(StringComparer.OrdinalIgnoreCase);
+        foreach (var cc in await _db.CentrosCusto.OrderBy(s => s.Id).ToListAsync())
+        {
+            centrosCustoCache.TryAdd(cc.Nome.Trim(), cc);
+        }
+
+        var parceirosCache = new Dictionary<string, ParceiroViagem>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in await _db.Parceiros.OrderBy(p => p.Id).ToListAsync())
+        {
+            var nomeNormalizado = NormalizarNomeParceiro(p.Nome);
+            parceirosCache.TryAdd(nomeNormalizado, p);
+        }
+
         var colaboradoresCache = await _db.Colaboradores.ToDictionaryAsync(c => c.Cpf);
 
         // Percorrer linhas (pular cabeçalho na linha 1)
@@ -122,7 +158,8 @@ public class ImportacaoService
 
                     var centroCusto = NormalizarNomeCentroCusto(
                         ws.Cell(row, colCentroCusto).GetString().Trim());
-                    var parceiroNome = ws.Cell(row, colParceiro).GetString().Trim();
+                    var parceiroNome = NormalizarNomeParceiro(
+                        ws.Cell(row, colParceiro).GetString().Trim());
                     var cpf = ws.Cell(row, colCpf).GetString().Trim();
                     var nomeColab = ws.Cell(row, colNomeColab).GetString().Trim();
 
@@ -231,7 +268,8 @@ public class ImportacaoService
                         ws.Cell(row, colCentroCusto).GetString().Trim());
                     var origem = ws.Cell(row, colOrigem).GetString().Trim();
                     var destino = ws.Cell(row, colDestino).GetString().Trim();
-                    var parceiroNome = ws.Cell(row, colParceiro).GetString().Trim();
+                    var parceiroNome = NormalizarNomeParceiro(
+                        ws.Cell(row, colParceiro).GetString().Trim());
                     var valorCotadoCell = ws.Cell(row, colValorCotado);
                     var valorFinalCell = ws.Cell(row, colValorFinal);
                     var statusOrigem = ws.Cell(row, colStatus).GetString().Trim();

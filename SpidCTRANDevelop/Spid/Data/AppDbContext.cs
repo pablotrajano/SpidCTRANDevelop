@@ -48,6 +48,15 @@ public class AppDbContext : DbContext
             .HasForeignKey(c => c.GestorTitularId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Índice único no Nome do Parceiro (collation CI_AS no SQL Server impede duplicatas por capitalização)
+        modelBuilder.Entity<ParceiroViagem>()
+            .Property(p => p.Nome)
+            .HasMaxLength(150);
+
+        modelBuilder.Entity<ParceiroViagem>()
+            .HasIndex(p => p.Nome)
+            .IsUnique();
+
         // Índice único no IdViagemParceiro para deduplicação na importação
         modelBuilder.Entity<Viagem>()
             .HasIndex(v => v.IdViagemParceiro)

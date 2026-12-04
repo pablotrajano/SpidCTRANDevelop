@@ -7,7 +7,7 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<PageTitle>Dashboard — SPID</PageTitle>
+<PageTitle>Dashboard — E-Vai</PageTitle>
 
 @if (!UserSession.IsAuthenticated)
 {
@@ -24,27 +24,51 @@ else
 {
     <!-- Cabeçalho com filtros -->
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-        <span class="dash-title"><Icon Name="chart-pie" Size="24" Class="page-header-icon" /> Visão Geral</span>
+        <div class="d-flex align-items-center gap-2">
+            <span class="dash-title"><Icon Name="chart-pie" Size="24" Class="page-header-icon" /> Visão Geral</span>
+            @if (isModoObservador)
+            {
+                <span class="badge bg-light text-secondary border px-2 py-1 d-inline-flex align-items-center gap-1" style="font-size: 13px;">
+                    <Icon Name="eye" Size="13" /> Modo Observador
+                </span>
+            }
+        </div>
 
         <div class="d-flex align-items-center gap-2 flex-wrap">
             @if (centrosCusto.Count > 0)
             {
                 <div class="d-flex align-items-center gap-1">
-                    @if (isAdmin)
+                    @if (isAdmin || centrosCusto.Count > 1)
                     {
                         <button class="filter-btn" @onclick="CentroCustoAnterior" disabled="@(!TemCentroCustoAnterior())">&#9664;</button>
                     }
-                    <select class="setor-select" @bind="centroCustoSelecionadoId" @bind:after="CarregarDados" disabled="@(!isAdmin)">
+                    <select class="setor-select" @bind="centroCustoSelecionadoId" @bind:after="CarregarDados" disabled="@(!isAdmin && centrosCusto.Count <= 1)">
                         @if (isAdmin)
                         {
                             <option value="">Todos os Centros de Custo</option>
+                            @foreach (var s in centrosCusto)
+                            {
+                                <option value="@s.Id">@s.Nome</option>
+                            }
                         }
-                        @foreach (var s in centrosCusto)
+                        else
                         {
-                            <option value="@s.Id">@s.Nome</option>
+                            @if (meuCentroCustoPrincipal is not null)
+                            {
+                                <option value="@meuCentroCustoPrincipal.Id">📍 [Meu Setor] @meuCentroCustoPrincipal.Nome</option>
+                            }
+                            @if (centrosVisualizacaoIds.Count > 0)
+                            {
+                                <optgroup label="👁️ Centros de Custo para Visualização (Somente Leitura)">
+                                    @foreach (var s in centrosCusto.Where(c => centrosVisualizacaoIds.Contains(c.Id)))
+                                    {
+                                        <option value="@s.Id">👁️ [Apenas Leitura] @s.Nome</option>
+                                    }
+                                </optgroup>
+                            }
                         }
                     </select>
-                    @if (isAdmin)
+                    @if (isAdmin || centrosCusto.Count > 1)
                     {
                         <button class="filter-btn" @onclick="CentroCustoSeguinte" disabled="@(!TemCentroCustoSeguinte())">&#9654;</button>
                     }
@@ -217,6 +241,9 @@ else
     private bool carregando = true;
     private bool isAdmin;
     private int? centroCustoSelecionadoId;
+    private List<int> centrosVisualizacaoIds = new();
+    private CentroCusto? meuCentroCustoPrincipal;
+    private bool isModoObservador => !isAdmin && centroCustoSelecionadoId.HasValue && centrosVisualizacaoIds.Contains(centroCustoSelecionadoId.Value);
 
     private int mesSelecionado = DateTime.Now.Month;
     private int anoSelecionado = DateTime.Now.Year;
@@ -245,14 +272,18 @@ else
 
     private bool TemCentroCustoAnterior()
     {
-        if (!isAdmin || centrosCusto.Count == 0) return false;
-        return centroCustoSelecionadoId != null;
+        if (centrosCusto.Count == 0) return false;
+        if (isAdmin) return centroCustoSelecionadoId != null;
+        if (centrosCusto.Count <= 1) return false;
+        var index = centrosCusto.FindIndex(s => s.Id == centroCustoSelecionadoId);
+        return index > 0;
     }
 
     private bool TemCentroCustoSeguinte()
     {
-        if (!isAdmin || centrosCusto.Count == 0) return false;
-        if (centroCustoSelecionadoId == null) return true;
+        if (centrosCusto.Count == 0) return false;
+        if (isAdmin && centroCustoSelecionadoId == null) return true;
+        if (!isAdmin && centrosCusto.Count <= 1) return false;
         var index = centrosCusto.FindIndex(s => s.Id == centroCustoSelecionadoId);
         return index >= 0 && index < centrosCusto.Count - 1;
     }
@@ -262,10 +293,18 @@ else
         if (!TemCentroCustoAnterior()) return;
 
         var index = centrosCusto.FindIndex(s => s.Id == centroCustoSelecionadoId);
-        if (index == 0)
-            centroCustoSelecionadoId = null;
-        else if (index > 0)
-            centroCustoSelecionadoId = centrosCusto[index - 1].Id;
+        if (isAdmin)
+        {
+            if (index == 0)
+                centroCustoSelecionadoId = null;
+            else if (index > 0)
+                centroCustoSelecionadoId = centrosCusto[index - 1].Id;
+        }
+        else
+        {
+            if (index > 0)
+                centroCustoSelecionadoId = centrosCusto[index - 1].Id;
+        }
 
         await CarregarDados();
     }
@@ -274,8 +313,10 @@ else
     {
         if (!TemCentroCustoSeguinte()) return;
 
-        if (centroCustoSelecionadoId == null)
+        if (isAdmin && centroCustoSelecionadoId == null)
+        {
             centroCustoSelecionadoId = centrosCusto[0].Id;
+        }
         else
         {
             var index = centrosCusto.FindIndex(s => s.Id == centroCustoSelecionadoId);
@@ -321,16 +362,45 @@ else
         // Contexto próprio — isolado do DbContext scoped do circuito
         await using (var db = DbFactory.CreateDbContext())
         {
-            centrosCusto = await db.CentrosCusto.OrderBy(s => s.Nome).ToListAsync();
-        }
+            if (isAdmin)
+            {
+                centrosCusto = await db.CentrosCusto.OrderBy(s => s.Nome).ToListAsync();
+                centroCustoSelecionadoId = null; // Padrão: Todos os Centros de Custo
+            }
+            else
+            {
+                centrosVisualizacaoIds = await db.UsuariosCentrosCustoVisualizacao
+                    .Where(v => v.UsuarioId == UserSession.UsuarioLogado!.Id)
+                    .Select(v => v.CentroCustoId)
+                    .ToListAsync();
 
-        if (isAdmin)
-        {
-            centroCustoSelecionadoId = null; // Padrão: Todos os Centros de Custo
-        }
-        else
-        {
-            centroCustoSelecionadoId = UserSession.UsuarioLogado.CentroCustoId;
+                var idsPermitidos = new List<int>();
+                if (UserSession.UsuarioLogado.CentroCustoId.HasValue && UserSession.UsuarioLogado.CentroCustoId.Value > 0)
+                {
+                    idsPermitidos.Add(UserSession.UsuarioLogado.CentroCustoId.Value);
+                }
+                idsPermitidos.AddRange(centrosVisualizacaoIds);
+                idsPermitidos = idsPermitidos.Distinct().ToList();
+
+                centrosCusto = await db.CentrosCusto
+                    .Where(s => idsPermitidos.Contains(s.Id))
+                    .OrderBy(s => s.Nome)
+                    .ToListAsync();
+
+                if (UserSession.UsuarioLogado.CentroCustoId.HasValue && UserSession.UsuarioLogado.CentroCustoId.Value > 0)
+                {
+                    meuCentroCustoPrincipal = centrosCusto.FirstOrDefault(c => c.Id == UserSession.UsuarioLogado.CentroCustoId.Value);
+                    centroCustoSelecionadoId = UserSession.UsuarioLogado.CentroCustoId.Value;
+                }
+                else if (centrosCusto.Count > 0)
+                {
+                    centroCustoSelecionadoId = centrosCusto[0].Id;
+                }
+                else
+                {
+                    centroCustoSelecionadoId = null;
+                }
+            }
         }
 
         await using (var db = DbFactory.CreateDbContext())
@@ -377,7 +447,20 @@ else
             .Where(v => v.DataViagem >= mesInicio && v.DataViagem < mesFim);
 
         if (centroCustoSelecionadoId.HasValue)
-            query = query.Where(v => v.CentroCustoId == centroCustoSelecionadoId.Value);
+        {
+            if (!isAdmin && !centrosCusto.Any(c => c.Id == centroCustoSelecionadoId.Value))
+            {
+                query = query.Where(v => false);
+            }
+            else
+            {
+                query = query.Where(v => v.CentroCustoId == centroCustoSelecionadoId.Value);
+            }
+        }
+        else if (!isAdmin)
+        {
+            query = query.Where(v => false);
+        }
 
         var viagens = await query.ToListAsync();
 
@@ -434,7 +517,7 @@ else
 
         var n = nome.Trim().ToLowerInvariant();
         if (n.Contains("uber")) return "uber.png";
-        if (n.Contains("99")) return "99.png";
+        if (n.Contains("99") || n.Contains("novenove")) return "99.png";
         if (n.Contains("vip") || n.Contains("vs")) return "vs.png";
         if (n.Contains("wappa") || n.Contains("stuo")) return "wappa.png";
 

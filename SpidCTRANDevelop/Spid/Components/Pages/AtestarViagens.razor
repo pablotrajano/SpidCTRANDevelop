@@ -26,14 +26,14 @@
     }
 </style>
 
-<PageTitle>Atestar Viagens — SPID</PageTitle>
+<PageTitle>Atestar Viagens — E-Vai</PageTitle>
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
     <h3 class="mb-0 text-nowrap">
         <Icon Name="magnifying-glass-chart" Size="24" Class="page-header-icon" /> Atestar Viagens
     </h3>
 
-    @if (!isAdmin && !mesOcultoParaGestor)
+    @if (!isAdmin && !mesOcultoParaGestor && !isModoObservador)
     {
         <div class="alert alert-warning mb-0 py-2 ms-auto text-center" style="min-width: 550px;">
             <span class="small">
@@ -42,20 +42,57 @@
         </div>
     }
 
-    @if (isAdmin && centrosCusto.Count > 0)
+    @if ((isAdmin || centrosVisualizacaoIds.Count > 0) && centrosCusto.Count > 0)
     {
-        <div class="d-flex align-items-center gap-2 flex-wrap">
+        <div class="d-flex align-items-center gap-2 flex-wrap @(!isAdmin && isModoObservador ? "ms-auto" : "")">
             <select class="setor-select" @bind="centroCustoSelecionadoId" @bind:after="CarregarViagens"
-                    disabled="@(!isAdmin)">
-                <option value="">Selecione o Centro de Custo</option>
-                @foreach (var c in centrosCusto)
+                    disabled="@(!isAdmin && centrosCusto.Count <= 1)">
+                @if (isAdmin)
                 {
-                    <option value="@c.Id">@c.Nome</option>
+                    <option value="">Selecione o Centro de Custo</option>
+                    @foreach (var c in centrosCusto)
+                    {
+                        <option value="@c.Id">@c.Nome</option>
+                    }
+                }
+                else
+                {
+                    @if (meuCentroCustoPrincipal is not null)
+                    {
+                        <option value="@meuCentroCustoPrincipal.Id">📍 [Meu Setor de Ateste] @meuCentroCustoPrincipal.Nome</option>
+                    }
+                    @if (centrosVisualizacaoIds.Count > 0)
+                    {
+                        <optgroup label="👁️ Centros de Custo para Visualização (Somente Leitura)">
+                            @foreach (var c in centrosCusto.Where(c => centrosVisualizacaoIds.Contains(c.Id)))
+                            {
+                                <option value="@c.Id">👁️ [Apenas Leitura] @c.Nome</option>
+                            }
+                        </optgroup>
+                    }
                 }
             </select>
         </div>
     }
 </div>
+
+@if (isModoObservador && !mesOcultoParaGestor)
+{
+    <div class="alert alert-info border-info d-flex align-items-center justify-content-between gap-3 mb-4 shadow-sm" style="border-left: 5px solid #0dcaf0 !important; background-color: #f0faff;">
+        <div class="d-flex align-items-center gap-3">
+            <Icon Name="magnifying-glass" Size="22" Class="text-info flex-shrink-0" />
+            <div>
+                <strong class="d-block" style="color: #055160;">Modo Observador — Somente Leitura</strong>
+                <span class="small text-muted">
+                    Você está acompanhando as viagens do centro de custo <strong>@(nomeCentroCustoSelecionado ?? "selecionado")</strong>. Todas as ações de ateste, contestação e confirmação estão desabilitadas neste setor.
+                </span>
+            </div>
+        </div>
+        <span class="badge bg-secondary text-white px-3 py-2 text-nowrap d-inline-flex align-items-center gap-1">
+            <Icon Name="eye" Size="13" /> Apenas Leitura
+        </span>
+    </div>
+}
 
 @if (!temPermissao)
 {
@@ -199,7 +236,19 @@ else
                     {
                         <div class="card shadow-sm mb-4" style="border: 2px solid rgba(111, 66, 193, 0.4);">
                             <div class="card-body">
-                            @if (jaConfirmou && viagens.Any(v => v.StatusConferenciaGestor == "Pendente"))
+                            @if (isModoObservador)
+                            {
+                                <div class="alert alert-secondary mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3" style="background-color: #f8f9fa;">
+                                    <div>
+                                        <Icon Name="eye" Size="16" Class="text-secondary me-1" />
+                                        <span>Você está em <strong>Modo Observador</strong> neste setor. O acompanhamento é somente leitura; a confirmação do mês cabe aos gestores vinculados a este centro de custo.</span>
+                                    </div>
+                                    <button class="btn btn-secondary opacity-50" disabled="true">
+                                        <Icon Name="lock" Size="14" /> Confirmação Bloqueada
+                                    </button>
+                                </div>
+                            }
+                            else if (jaConfirmou && viagens.Any(v => v.StatusConferenciaGestor == "Pendente"))
                             {
                                 <div class="alert alert-danger mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
                                     <div>
@@ -445,7 +494,9 @@ else
                                     <td class="text-center">
                                         @if (isSomenteLeitura)
                                         {
-                                            <span class="text-muted small">Sem permissão</span>
+                                            <span class="badge bg-light text-muted border px-2 py-1 d-inline-flex align-items-center gap-1">
+                                                <Icon Name="eye" Size="12" /> Somente Leitura
+                                            </span>
                                         }
                                         else
                                         {
@@ -523,7 +574,19 @@ else
                 {
                     <div class="card shadow-sm mt-4">
                         <div class="card-body">
-                            @if (jaConfirmou && viagens.Any(v => v.StatusConferenciaGestor == "Pendente"))
+                            @if (isModoObservador)
+                            {
+                                <div class="alert alert-secondary mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3" style="background-color: #f8f9fa;">
+                                    <div>
+                                        <Icon Name="eye" Size="16" Class="text-secondary me-1" />
+                                        <span>Você está em <strong>Modo Observador</strong> neste setor. O acompanhamento é somente leitura; a confirmação do mês cabe aos gestores vinculados a este centro de custo.</span>
+                                    </div>
+                                    <button class="btn btn-secondary opacity-50" disabled="true">
+                                        <Icon Name="lock" Size="14" /> Confirmação Bloqueada
+                                    </button>
+                                </div>
+                            }
+                            else if (jaConfirmou && viagens.Any(v => v.StatusConferenciaGestor == "Pendente"))
                             {
                                 <div class="alert alert-danger mb-0 d-flex justify-content-between align-items-center flex-wrap gap-3">
                                     <div>
@@ -777,9 +840,13 @@ else
     private List<Viagem> viagensFiltradas = new();
 
     private List<CentroCusto> centrosCusto = new();
+    private List<int> centrosVisualizacaoIds = new();
+    private CentroCusto? meuCentroCustoPrincipal;
     private int? centroCustoSelecionadoId;
     private bool isAdmin;
     private bool isSomenteLeitura = false;
+    private bool isModoObservador = false;
+    private string? nomeCentroCustoSelecionado => centrosCusto.FirstOrDefault(c => c.Id == centroCustoSelecionadoId)?.Nome;
     private bool mesEncerradoParaGestor = false;
     private bool mesFoiLiberado = false;
     private DateTime? dataLiberacao = null;
@@ -853,9 +920,42 @@ else
         if (isAdmin)
         {
             centrosCusto = await Db.CentrosCusto.OrderBy(c => c.Nome).ToListAsync();
+            centroCustoSelecionadoId = UserSession.UsuarioLogado!.CentroCustoId;
         }
+        else
+        {
+            centrosVisualizacaoIds = await Db.UsuariosCentrosCustoVisualizacao
+                .Where(v => v.UsuarioId == UserSession.UsuarioLogado!.Id)
+                .Select(v => v.CentroCustoId)
+                .ToListAsync();
 
-        centroCustoSelecionadoId = UserSession.UsuarioLogado!.CentroCustoId;
+            var idsPermitidos = new List<int>();
+            if (UserSession.UsuarioLogado!.CentroCustoId.HasValue && UserSession.UsuarioLogado!.CentroCustoId.Value > 0)
+            {
+                idsPermitidos.Add(UserSession.UsuarioLogado!.CentroCustoId.Value);
+            }
+            idsPermitidos.AddRange(centrosVisualizacaoIds);
+            idsPermitidos = idsPermitidos.Distinct().ToList();
+
+            centrosCusto = await Db.CentrosCusto
+                .Where(c => idsPermitidos.Contains(c.Id))
+                .OrderBy(c => c.Nome)
+                .ToListAsync();
+
+            if (UserSession.UsuarioLogado!.CentroCustoId.HasValue && UserSession.UsuarioLogado!.CentroCustoId.Value > 0)
+            {
+                meuCentroCustoPrincipal = centrosCusto.FirstOrDefault(c => c.Id == UserSession.UsuarioLogado!.CentroCustoId.Value);
+                centroCustoSelecionadoId = UserSession.UsuarioLogado!.CentroCustoId.Value;
+            }
+            else if (centrosCusto.Count > 0)
+            {
+                centroCustoSelecionadoId = centrosCusto[0].Id;
+            }
+            else
+            {
+                centroCustoSelecionadoId = null;
+            }
+        }
 
         anosDisponiveis = await Db.Viagens.Select(v => v.DataViagem.Year).Distinct().OrderByDescending(y => y).ToListAsync();
         if (anosDisponiveis.Count == 0 || !anosDisponiveis.Contains(DateTime.Now.Year))
@@ -867,16 +967,34 @@ else
 
     private async Task CarregarViagens()
     {
-        var centroCustoId = isAdmin ? centroCustoSelecionadoId : UserSession.UsuarioLogado!.CentroCustoId;
+        var centroCustoId = centroCustoSelecionadoId;
 
         var perfil = UserSession.UsuarioLogado!.Perfil;
-        if (perfil == "Gestor Central Ateste" && centroCustoId != UserSession.UsuarioLogado!.CentroCustoId)
+        if (isAdmin)
         {
-            isSomenteLeitura = true;
+            if (perfil == "Gestor Central Ateste" && centroCustoId != UserSession.UsuarioLogado!.CentroCustoId)
+            {
+                isSomenteLeitura = true;
+                isModoObservador = true;
+            }
+            else
+            {
+                isSomenteLeitura = false;
+                isModoObservador = false;
+            }
         }
         else
         {
-            isSomenteLeitura = false;
+            if (centroCustoId.HasValue && centrosVisualizacaoIds.Contains(centroCustoId.Value))
+            {
+                isSomenteLeitura = true;
+                isModoObservador = true;
+            }
+            else
+            {
+                isSomenteLeitura = false;
+                isModoObservador = false;
+            }
         }
 
         // Verificar encerramento do mês para gestores comuns
@@ -932,7 +1050,14 @@ else
         // Se o gestor tem centro de custo selecionado ou definido no perfil, filtra; admin vê tudo caso deixe nulo
         if (centroCustoId.HasValue)
         {
-            query = query.Where(v => v.CentroCustoId == centroCustoId.Value);
+            if (!isAdmin && !centrosCusto.Any(c => c.Id == centroCustoId.Value))
+            {
+                query = query.Where(v => false);
+            }
+            else
+            {
+                query = query.Where(v => v.CentroCustoId == centroCustoId.Value);
+            }
         }
         else if (!isAdmin)
         {
@@ -951,7 +1076,7 @@ else
 
     private async Task VerificarConfirmacao()
     {
-        var centroCustoId = isAdmin ? centroCustoSelecionadoId : UserSession.UsuarioLogado!.CentroCustoId;
+        var centroCustoId = centroCustoSelecionadoId ?? UserSession.UsuarioLogado!.CentroCustoId;
         if (!centroCustoId.HasValue || viagens is null) return;
 
         var conferencia = await Db.ConferenciasMensais
@@ -1275,7 +1400,7 @@ else
 
         var n = nome.Trim().ToLowerInvariant();
         if (n.Contains("uber")) return "uber.png";
-        if (n.Contains("99")) return "99.png";
+        if (n.Contains("99") || n.Contains("novenove")) return "99.png";
         if (n.Contains("vip") || n.Contains("vs")) return "vs.png";
         if (n.Contains("wappa") || n.Contains("stuo")) return "wappa.png";
 

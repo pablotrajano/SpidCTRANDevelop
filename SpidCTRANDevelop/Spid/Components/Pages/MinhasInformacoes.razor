@@ -5,7 +5,7 @@
 @inject UserSession UserSession
 @inject NavigationManager Nav
 
-<PageTitle>Minhas Informações — SPID</PageTitle>
+<PageTitle>Minhas Informações — E-Vai</PageTitle>
 
 <h3 class="mb-4">
     <Icon Name="user-pen" Size="24" Class="page-header-icon" /> <text>Minhas Informações</text>
@@ -82,7 +82,7 @@ else
                     <div class="col-6">
                         <label class="form-label">Tipo de Gestor</label>
                         <InputSelect @bind-Value="subtipoPerfil" class="form-select"
-                                     disabled="@(bloquearPerfil || (grupoPerfil != "Gestor" && grupoPerfil != "Gestor Central"))">
+                                     disabled="@(bloquearPerfil || grupoPerfil != "Gestor Central")">
                             <option value="">Selecione...</option>
                             @if (!string.IsNullOrEmpty(subtipoPerfil))
                             {
@@ -90,12 +90,7 @@ else
                             }
                             @if (!bloquearPerfil)
                             {
-                                @if (grupoPerfil == "Gestor")
-                                {
-                                    @if (subtipoPerfil != "Primário") { <option value="Primário">Primário</option> }
-                                    @if (subtipoPerfil != "Secundário") { <option value="Secundário">Secundário</option> }
-                                }
-                                else if (grupoPerfil == "Gestor Central")
+                                @if (grupoPerfil == "Gestor Central")
                                 {
                                     @if (subtipoPerfil != "Padrão") { <option value="Padrão">Padrão</option> }
                                     @if (subtipoPerfil != "Ateste" && (UserSession.UsuarioLogado!.Perfil == "Admin" || UserSession.UsuarioLogado!.Perfil == "Gestor Central Ateste"))
@@ -109,10 +104,33 @@ else
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">Centro de Custo</label>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label mb-0">Centro de Custo</label>
+                        @if (eGestorComum)
+                        {
+                            <div>
+                                @if (eGestorTitular)
+                                {
+                                    <span class="badge text-white d-inline-flex align-items-center gap-1" style="background-color: #6f42c1;">
+                                        <Icon Name="crown" Size="13" Class="text-warning" style="color: #ffc107;" /> Gestor Titular
+                                    </span>
+                                }
+                                else if (eGestorSubstituto)
+                                {
+                                    <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-1">
+                                        <Icon Name="user-tie" Size="11" Class="text-secondary" /> Gestor Substituto
+                                    </span>
+                                }
+                                else if (eSemSetor)
+                                {
+                                    <span class="text-muted small fst-italic">Sem Setor Vinculado</span>
+                                }
+                            </div>
+                        }
+                    </div>
                     <InputSelect @bind-Value="centroCustoId" class="form-select"
                                  disabled="@(eGestorComum || (grupoPerfil != "Gestor" && grupoPerfil != "Colaborador" && (grupoPerfil != "Gestor Central" || subtipoPerfil != "Ateste")))">
-                        <option value="0">Selecione...</option>
+                        <option value="0">@(eSemSetor ? "Nenhum (Sem Setor)" : "Selecione...")</option>
                         @if (centrosCusto is not null)
                         {
                             @foreach (var s in centrosCusto)
@@ -122,6 +140,30 @@ else
                         }
                     </InputSelect>
                 </div>
+
+                @if (centrosVisualizacao.Count > 0)
+                {
+                    <div class="card p-3 mb-3 border-0" style="background-color: #f8f9fa; border: 1px dashed rgba(111, 66, 193, 0.4) !important; border-radius: 12px;">
+                        <label class="form-label fw-bold d-flex align-items-center justify-content-between mb-1">
+                            <span class="d-flex align-items-center gap-1">
+                                <Icon Name="magnifying-glass" Size="14" Class="text-purple" /> Centros de Custo para Visualização (Somente Leitura)
+                            </span>
+                            <span class="badge bg-purple text-white">@centrosVisualizacao.Count @(centrosVisualizacao.Count == 1 ? "setor" : "setores")</span>
+                        </label>
+                        <p class="text-muted small mb-2">
+                            Você possui permissão para acompanhar e auditar as viagens dos seguintes centros de custo adicionais no modo somente leitura (em Atestar Viagens e Dashboard):
+                        </p>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var cc in centrosVisualizacao)
+                            {
+                                <span class="badge bg-white text-dark border d-inline-flex align-items-center gap-2 py-2 px-3 shadow-sm" style="font-size: 13px;">
+                                    <span class="text-secondary">👁️</span>
+                                    <strong>@cc.Nome</strong>
+                                </span>
+                            }
+                        </div>
+                    </div>
+                }
 
 
 
@@ -256,6 +298,10 @@ else
     private string subtipoPerfil = "";
     private int centroCustoId;
     private bool ativo = true;
+    private List<CentroCusto> centrosVisualizacao = new();
+    private bool eGestorTitular;
+    private bool eGestorSubstituto;
+    private bool eSemSetor;
 
     private List<CentroCusto>? centrosCusto;
     private Usuario? usuarioEditando;
@@ -299,14 +345,38 @@ else
             grupoPerfil = "Gestor Central";
             subtipoPerfil = usuarioEditando.Perfil.Replace("Gestor Central ", "");
         }
-        else if (usuarioEditando.Perfil.StartsWith("Gestor "))
+        else if (usuarioEditando.Perfil == "Gestor" || usuarioEditando.Perfil.StartsWith("Gestor "))
         {
             grupoPerfil = "Gestor";
-            subtipoPerfil = usuarioEditando.Perfil.Replace("Gestor ", "");
+            subtipoPerfil = "";
         }
 
         centroCustoId = usuarioEditando.CentroCustoId ?? 0;
         ativo = usuarioEditando.Ativo;
+
+        if (usuarioEditando.CentroCustoId.HasValue && usuarioEditando.CentroCustoId.Value > 0)
+        {
+            var cc = centrosCusto?.FirstOrDefault(c => c.Id == usuarioEditando.CentroCustoId.Value);
+            if (cc != null && cc.GestorTitularId == usuarioEditando.Id)
+            {
+                eGestorTitular = true;
+            }
+            else
+            {
+                eGestorSubstituto = true;
+            }
+        }
+        else if (grupoPerfil == "Gestor")
+        {
+            eSemSetor = true;
+        }
+
+        centrosVisualizacao = await Db.UsuariosCentrosCustoVisualizacao
+            .Where(v => v.UsuarioId == usuarioEditando.Id)
+            .Include(v => v.CentroCusto)
+            .Select(v => v.CentroCusto)
+            .OrderBy(c => c.Nome)
+            .ToListAsync();
     }
 
     private void OnGrupoPerfilChanged()
@@ -418,9 +488,9 @@ else
                 return;
             }
 
-            if ((grupoPerfil == "Gestor" || grupoPerfil == "Gestor Central") && string.IsNullOrWhiteSpace(subtipoPerfil))
+            if (grupoPerfil == "Gestor Central" && string.IsNullOrWhiteSpace(subtipoPerfil))
             {
-                erro = "Selecione o tipo específico de Gestor.";
+                erro = "Selecione o tipo específico de Gestor Central.";
                 return;
             }
 
@@ -440,16 +510,17 @@ else
             }
 
             var isGestorCentralPadrao = grupoPerfil == "Gestor Central" && subtipoPerfil == "Padrão";
+            var isGestorSemSetor = grupoPerfil == "Gestor" && (eSemSetor || centroCustoId <= 0);
 
-            if (grupoPerfil != "Admin" && !isGestorCentralPadrao && centroCustoId <= 0)
+            if (grupoPerfil != "Admin" && !isGestorCentralPadrao && !isGestorSemSetor && centroCustoId <= 0)
             {
                 erro = "É obrigatório selecionar um Centro de Custo para este perfil.";
                 return;
             }
 
-            if (grupoPerfil == "Admin" || isGestorCentralPadrao)
+            if (grupoPerfil == "Admin" || isGestorCentralPadrao || isGestorSemSetor)
             {
-                centroCustoId = 0; // Admin e Gestor Central Padrão não precisam de centro de custo
+                centroCustoId = 0; // Admin, Gestor Central Padrão e Gestor Sem Setor não precisam de centro de custo
             }
 
             var perfilFinal = grupoPerfil;

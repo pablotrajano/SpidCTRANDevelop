@@ -12,6 +12,10 @@
 {
     <div class="alert alert-warning">Você não tem permissão para acessar esta página.</div>
 }
+else if (carregando)
+{
+    <p class="text-muted">Carregando...</p>
+}
 else
 {
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
@@ -90,7 +94,7 @@ else
                     </div>
                     <div class="col-6">
                         <label class="form-label">Tipo de Gestor</label>
-                        <InputSelect @bind-Value="subtipoPerfil" class="form-select"
+                        <InputSelect @key="grupoPerfil" @bind-Value="subtipoPerfil" class="form-select"
                                      @bind-Value:after="OnSubtipoPerfilChanged"
                                      disabled="@(grupoPerfil != "Gestor Central")">
                             <option value="">Selecione...</option>
@@ -317,6 +321,7 @@ else
 
     private bool isAdmin;
     private bool editando;
+    private bool carregando = true;
     private bool salvando;
     private string? erro;
     private string? sucesso;
@@ -348,8 +353,14 @@ else
         }
 
         isAdmin = UserSession.UsuarioLogado!.Perfil == "Admin" || UserSession.UsuarioLogado!.Perfil.StartsWith("Gestor Central");
-        if (!isAdmin) return;
+        if (!isAdmin)
+        {
+            carregando = false;
+            return;
+        }
 
+        try
+        {
         centrosCusto = await Db.CentrosCusto.OrderBy(s => s.Nome).ToListAsync();
 
         if (IdUsuario > 0)
@@ -391,7 +402,7 @@ else
             else if (usuarioEditando.Perfil.StartsWith("Gestor Central "))
             {
                 grupoPerfil = "Gestor Central";
-                subtipoPerfil = usuarioEditando.Perfil.Replace("Gestor Central ", "");
+                subtipoPerfil = usuarioEditando.Perfil.Replace("Gestor Central ", "").Trim();
                 semSetor = false;
             }
             else if (usuarioEditando.Perfil == "Gestor" || usuarioEditando.Perfil.StartsWith("Gestor "))
@@ -416,6 +427,11 @@ else
             {
                 centrosVisualizacaoIds = new List<int>();
             }
+        }
+        }
+        finally
+        {
+            carregando = false;
         }
     }
 

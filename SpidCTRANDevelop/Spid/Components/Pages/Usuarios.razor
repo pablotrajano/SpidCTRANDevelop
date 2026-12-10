@@ -227,21 +227,9 @@ else
         isAdmin = perfilLogado == "Admin" || perfilLogado.StartsWith("Gestor Central");
         if (!isAdmin) return;
 
-        // Pré-selecionar filtro
-        if (perfilLogado == "Admin")
-        {
-            perfilSelecionado = "Admin";
-        }
-        else if (perfilLogado.StartsWith("Gestor Central "))
-        {
-            perfilSelecionado = "Gestores Centrais";
-            subtipoSelecionado = perfilLogado.Replace("Gestor Central ", "");
-        }
-        else if (perfilLogado == "Gestor" || perfilLogado.StartsWith("Gestor "))
-        {
-            perfilSelecionado = "Gestores";
-            subtipoSelecionado = "Todos";
-        }
+        // Exibir inicialmente todos os usuários visíveis para o perfil logado
+        perfilSelecionado = "Todos";
+        subtipoSelecionado = "Todos";
 
         await CarregarUsuarios();
     }

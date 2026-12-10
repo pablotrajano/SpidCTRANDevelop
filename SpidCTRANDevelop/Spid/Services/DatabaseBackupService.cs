@@ -148,9 +148,12 @@ SELECT @BackupDir;
                 backupDir += sep;
             }
 
-            var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-            fileName = $"{dbName}_{timestamp}.bak";
-            fullPath = backupDir + fileName;
+            var agora = DateTime.Now;
+            // Nome padronizado entregue ao navegador no download: Spid_dd_MM_yyyy.bak
+            fileName = $"{dbName}_{agora:dd_MM_yyyy}.bak";
+            // Nome temporário único no disco do SQL Server para evitar conflito em downloads simultâneos no mesmo dia
+            var tempFileName = $"{dbName}_{agora:dd_MM_yyyy_HHmmss}_{Guid.NewGuid().ToString("N")[..6]}.bak";
+            fullPath = backupDir + tempFileName;
 
             _logger.LogInformation("Gerando backup do banco [{DbName}] em: {FullPath}", dbName, fullPath);
 

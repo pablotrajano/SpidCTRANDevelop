@@ -9,6 +9,133 @@
 
 <PageTitle>Dashboard — E-Vai</PageTitle>
 
+<style>
+    .card-canceladas {
+        transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    }
+
+    .card-canceladas.ativo {
+        border: 2px solid #dc2626 !important;
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16), 0 4px 12px rgba(220, 38, 38, 0.18) !important;
+    }
+
+    .switch-canceladas {
+        cursor: pointer;
+        width: 2.35rem !important;
+        height: 1.2rem;
+        border-color: rgba(185, 28, 28, 0.45);
+        background-color: rgba(255, 255, 255, 0.85);
+    }
+
+    .switch-canceladas:checked {
+        background-color: #dc2626;
+        border-color: #dc2626;
+    }
+
+    .switch-canceladas:focus {
+        border-color: #dc2626;
+        box-shadow: 0 0 0 0.2rem rgba(220, 38, 38, 0.25);
+    }
+
+    @@media (min-width: 1200px) {
+        .dash-col-operadores {
+            flex: 0 0 20%;
+            width: 20%;
+        }
+
+        .dash-col-grafico {
+            flex: 0 0 80%;
+            width: 80%;
+        }
+    }
+
+    .btn-operador-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+        user-select: none;
+        transition: all 0.16s ease;
+    }
+
+    .btn-operador-toggle.ativo {
+        background-color: #ffffff;
+        color: #1f2937;
+        border: 1.5px solid var(--op-color, #cbd5e1);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    .btn-operador-toggle.ativo:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 3px 8px rgba(15, 23, 42, 0.12);
+    }
+
+    .btn-operador-toggle.inativo {
+        background-color: #f3f4f6;
+        color: #9ca3af;
+        border: 1.5px dashed #d1d5db;
+        text-decoration: line-through;
+        box-shadow: none;
+    }
+
+    .btn-operador-toggle.inativo:hover {
+        background-color: #e5e7eb;
+        color: #6b7280;
+    }
+
+    .btn-operador-toggle .op-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background-color: var(--op-color, #1a73e8);
+        flex-shrink: 0;
+        transition: opacity 0.16s ease;
+    }
+
+    .btn-operador-toggle.inativo .op-dot {
+        opacity: 0.3;
+    }
+
+    .chart-header-grid {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .chart-month-pill {
+        justify-self: center;
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 14px;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #1a2340;
+        background-color: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        white-space: nowrap;
+    }
+
+    .chart-month-pill.canceladas {
+        color: #b91c1c;
+        background-color: #fef2f2;
+        border-color: rgba(220, 38, 38, 0.3);
+    }
+
+    @@media (max-width: 575.98px) {
+        .chart-header-grid {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+        }
+    }
+</style>
+
 @if (!UserSession.IsAuthenticated)
 {
     <p class="text-muted">Redirecionando...</p>
@@ -129,13 +256,26 @@ else
                 </div>
             </div>
             <div class="col-sm-6 col-lg-4 col-xl">
-                <div class="card shadow-sm h-100" style="border: 1px solid rgba(220, 38, 38, 0.4); background: linear-gradient(135deg, #fef2f2, #fee2e2); transition: transform 0.2s;">
+                <div class="card shadow-sm h-100 card-canceladas @(apenasCanceladas ? "ativo" : "")"
+                     style="border: 1px solid rgba(220, 38, 38, 0.4); background: linear-gradient(135deg, #fef2f2, #fee2e2);">
                     <div class="card-body py-2 px-3 d-flex align-items-center gap-3">
-                        <div class="d-flex align-items-center justify-content-center rounded-circle shadow-sm" style="width: 48px; height: 48px; background-color: #ffffff;">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle shadow-sm flex-shrink-0" style="width: 48px; height: 48px; background-color: #ffffff;">
                             <Icon Name="circle-xmark" Size="28" style="--icon-primary: #b91c1c; --icon-secondary: #f87171; --icon-secondary-opacity: 1;" />
                         </div>
-                        <div class="text-start">
-                            <div class="fs-3 fw-bold lh-1" style="color: #dc2626;">@totalCanceladas</div>
+                        <div class="text-start flex-grow-1" style="min-width: 0;">
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <div class="fs-3 fw-bold lh-1" style="color: #dc2626;">@totalCanceladas</div>
+                                <div class="form-check form-switch m-0 p-0 d-flex align-items-center"
+                                     title="@(apenasCanceladas ? "Desativar filtro de canceladas com taxa" : "Filtrar operadores e gráfico por canceladas com taxa")">
+                                    <input class="form-check-input switch-canceladas m-0"
+                                           type="checkbox"
+                                           role="switch"
+                                           id="switchCanceladas"
+                                           aria-label="Filtrar por corridas canceladas com taxa"
+                                           @bind="apenasCanceladas"
+                                           @bind:after="AtualizarVisualizacao" />
+                                </div>
+                            </div>
                             <small class="fw-bold text-uppercase" style="color: #b91c1c; font-size: 0.7rem; letter-spacing: 0.05em;">Canceladas c/ Taxa</small>
                         </div>
                     </div>
@@ -172,12 +312,18 @@ else
         <!-- Operadores + Gráfico -->
         <div class="row g-3">
             <!-- Operadores mais utilizados -->
-            <div class="col-md-5">
-                <div class="card chart-card p-3 h-100 shadow-sm" style="border: 1px solid rgba(111, 66, 193, 0.3);">
-                    <div class="fw-semibold mb-3" style="color:#1a2340;">Operadores mais utilizados</div>
+            <div class="col-md-4 dash-col-operadores">
+                <div class="card chart-card p-3 h-100 shadow-sm" style="border: 1px solid @(apenasCanceladas ? "rgba(220, 38, 38, 0.4)" : "rgba(111, 66, 193, 0.3)");">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-3 flex-wrap">
+                        <div class="fw-semibold" style="color:#1a2340;">Operadores mais utilizados</div>
+                        @if (apenasCanceladas)
+                        {
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 0.72rem;">Canceladas c/ Taxa</span>
+                        }
+                    </div>
                     @if (topOperadores.Count == 0)
                     {
-                        <p class="text-muted small">Nenhum dado para o período.</p>
+                        <p class="text-muted small">@(apenasCanceladas ? "Nenhuma corrida cancelada com taxa no período." : "Nenhum dado para o período.")</p>
                     }
                     else
                     {
@@ -186,7 +332,7 @@ else
                             {
                                 var op = topOperadores[i];
                                 var rank = i + 1;
-                                var pct = totalCorridas > 0 ? (double)op.Corridas / totalCorridas * 100 : 0;
+                                var pct = totalExibidas > 0 ? (double)op.Corridas / totalExibidas * 100 : 0;
                                 <div>
                                     <div class="d-flex align-items-center gap-2 mb-1">
                                         <span class="text-muted" style="font-size:.75rem;width:16px;">@rank&ordm;</span>
@@ -204,11 +350,11 @@ else
                                         }
                                         <div class="flex-grow-1">
                                             <div class="fw-semibold" style="font-size:.875rem;">@op.Nome</div>
-                                            <div class="text-muted" style="font-size:.75rem;">@op.Corridas corrida(s)</div>
+                                            <div class="text-muted" style="font-size:.75rem;">@op.Corridas @(apenasCanceladas ? "cancelada(s) c/ taxa" : "corrida(s)")</div>
                                         </div>
                                     </div>
                                     <div class="progress" style="height:5px;">
-                                        <div class="progress-bar" style="width:@pct.ToString("F0")%;background:#1a73e8;"></div>
+                                        <div class="progress-bar" style="width:@pct.ToString("F0")%;background:@ObterCorOperador(op.Nome);"></div>
                                     </div>
                                 </div>
                             }
@@ -218,17 +364,43 @@ else
             </div>
 
             <!-- Gráfico de corridas diárias -->
-            <div class="col-md-7">
-                <div class="card chart-card p-3 h-100 shadow-sm" style="border: 1px solid rgba(111, 66, 193, 0.3);">
-                    <div class="fw-semibold mb-3" style="color:#1a2340;">Viagens diárias por empresa</div>
-                    @if (totalCorridas == 0)
+            <div class="col-md-8 dash-col-grafico">
+                <div class="card chart-card p-3 h-100 shadow-sm d-flex flex-column" style="border: 1px solid @(apenasCanceladas ? "rgba(220, 38, 38, 0.4)" : "rgba(111, 66, 193, 0.3)");">
+                    <div class="chart-header-grid mb-3">
+                        <div class="fw-semibold" style="color:#1a2340;">Viagens diárias x Dia do mês</div>
+                        <span class="chart-month-pill @(apenasCanceladas ? "canceladas" : "")">@NomeMesSelecionado / @anoSelecionado</span>
+                        <div class="d-flex justify-content-end">
+                            @if (apenasCanceladas)
+                            {
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 0.72rem;">Canceladas c/ Taxa</span>
+                            }
+                        </div>
+                    </div>
+                    @if (totalExibidas == 0)
                     {
-                        <p class="text-muted small">Nenhum dado para o período.</p>
+                        <p class="text-muted small">@(apenasCanceladas ? "Nenhuma corrida cancelada com taxa no período." : "Nenhum dado para o período.")</p>
                     }
                     else
                     {
-                        <div class="chart-wrapper">
+                        <div class="chart-wrapper flex-grow-1" style="height: 445px; min-height: 445px;">
                             <canvas id="dashChart"></canvas>
+                        </div>
+                        <div id="dashChartLegend" class="d-flex flex-wrap justify-content-center align-items-center gap-2 mt-2">
+                            @foreach (var ds in datasetsGrafico)
+                            {
+                                var nomeOp = ds.Label;
+                                var ativo = !operadoresOcultos.Contains(nomeOp);
+                                var cor = ObterCorOperador(nomeOp);
+                                <button type="button"
+                                        class="btn-operador-toggle @(ativo ? "ativo" : "inativo")"
+                                        style="--op-color: @cor;"
+                                        title="@(ativo ? $"Clique para ocultar {nomeOp} do gráfico" : $"Clique para exibir {nomeOp} no gráfico")"
+                                        aria-pressed="@ativo.ToString().ToLowerInvariant()"
+                                        @onclick="() => AlternarOperadorGrafico(nomeOp)">
+                                    <span class="op-dot"></span>
+                                    <span>@nomeOp</span>
+                                </button>
+                            }
                         </div>
                     }
                 </div>
@@ -247,6 +419,18 @@ else
 
     private int mesSelecionado = DateTime.Now.Month;
     private int anoSelecionado = DateTime.Now.Year;
+
+    private string NomeMesSelecionado
+    {
+        get
+        {
+            var nome = System.Globalization.CultureInfo.GetCultureInfo("pt-BR")
+                .DateTimeFormat.GetMonthName(mesSelecionado);
+            return string.IsNullOrEmpty(nome)
+                ? ""
+                : char.ToUpper(nome[0]) + nome[1..];
+        }
+    }
 
     private List<CentroCusto> centrosCusto = new();
     private List<int> anosDisponiveis = new();
@@ -334,12 +518,19 @@ else
     private decimal custoTotal;
     private decimal ticketMedio;
 
+    // Filtro de canceladas c/ taxa (aplica-se à lista de operadores e ao gráfico)
+    private bool apenasCanceladas;
+    private int totalExibidas;
+    private int diasNoMesAtual;
+    private List<Viagem> viagensMes = new();
+
     // Top operadores
     private List<OperadorItem> topOperadores = new();
 
     // Dados do gráfico — calculados junto com os KPIs, sem segunda query
     private string[] labelsGrafico = Array.Empty<string>();
     private List<DadosParceiro> datasetsGrafico = new();
+    private HashSet<string> operadoresOcultos = new(StringComparer.OrdinalIgnoreCase);
 
     // Flag: sinaliza que o gráfico precisa ser re-renderizado no próximo AfterRender
     private bool chartPendente;
@@ -417,10 +608,17 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // Só renderiza o gráfico JS quando o canvas já está no DOM e há dados pendentes
-        if (chartPendente && totalCorridas > 0)
+        if (chartPendente)
         {
             chartPendente = false;
-            await RenderizarGrafico();
+            if (totalExibidas > 0)
+            {
+                await RenderizarGrafico();
+            }
+            else
+            {
+                try { await JS.InvokeVoidAsync("destroyDashboardChart", "dashChart"); } catch { }
+            }
         }
     }
 
@@ -462,17 +660,34 @@ else
             query = query.Where(v => false);
         }
 
-        var viagens = await query.ToListAsync();
+        viagensMes = await query.ToListAsync();
+        diasNoMesAtual = diasNoMes;
 
-        // KPIs
-        totalCorridas = viagens.Count;
-        totalCanceladas = viagens.Count(v => v.StatusOrigem.Contains("Cancelada", StringComparison.OrdinalIgnoreCase));
+        // KPIs (sempre refletem o total geral do mês selecionado)
+        totalCorridas = viagensMes.Count;
+        totalCanceladas = viagensMes.Count(EhCancelada);
         totalFinalizadas = totalCorridas - totalCanceladas;
-        custoTotal = viagens.Sum(v => v.ValorFinal);
+        custoTotal = viagensMes.Sum(v => v.ValorFinal);
         ticketMedio = totalCorridas > 0 ? custoTotal / totalCorridas : 0;
 
+        AtualizarVisualizacao();
+
+        carregando = false;
+    }
+
+    private static bool EhCancelada(Viagem v) =>
+        v.StatusOrigem.Contains("Cancelada", StringComparison.OrdinalIgnoreCase);
+
+    private void AtualizarVisualizacao()
+    {
+        var viagensFiltradas = apenasCanceladas
+            ? viagensMes.Where(EhCancelada).ToList()
+            : viagensMes;
+
+        totalExibidas = viagensFiltradas.Count;
+
         // Top operadores
-        topOperadores = viagens
+        topOperadores = viagensFiltradas
             .GroupBy(v => v.Parceiro.Nome)
             .Select(g => new OperadorItem(g.Key, g.Count()))
             .OrderByDescending(x => x.Corridas)
@@ -480,25 +695,42 @@ else
             .ToList();
 
         // Dados para o gráfico (calculados em memória)
-        labelsGrafico = Enumerable.Range(1, diasNoMes).Select(d => d.ToString()).ToArray();
+        labelsGrafico = Enumerable.Range(1, diasNoMesAtual).Select(d => d.ToString()).ToArray();
 
-        var operadores = viagens.Select(v => v.Parceiro.Nome).Distinct().OrderBy(x => x).ToList();
+        var operadores = viagensFiltradas.Select(v => v.Parceiro.Nome).Distinct().OrderBy(x => x).ToList();
         datasetsGrafico = operadores.Select(op =>
         {
-            var porDia = viagens
+            var porDia = viagensFiltradas
                 .Where(v => v.Parceiro.Nome == op)
                 .GroupBy(v => v.DataViagem.Day)
                 .ToDictionary(g => g.Key, g => g.Count());
 
-            var data = Enumerable.Range(1, diasNoMes)
+            var data = Enumerable.Range(1, diasNoMesAtual)
                 .Select(d => porDia.TryGetValue(d, out var cnt) ? cnt : 0)
                 .ToArray();
 
             return new DadosParceiro(op, data);
         }).ToList();
 
-        carregando = false;
-        chartPendente = totalCorridas > 0;
+        operadoresOcultos.Clear();
+        chartPendente = true;
+    }
+
+    private async Task AlternarOperadorGrafico(string nomeOperador)
+    {
+        bool visivel;
+        if (operadoresOcultos.Contains(nomeOperador))
+        {
+            operadoresOcultos.Remove(nomeOperador);
+            visivel = true;
+        }
+        else
+        {
+            operadoresOcultos.Add(nomeOperador);
+            visivel = false;
+        }
+
+        await JS.InvokeVoidAsync("toggleDashboardOperator", "dashChart", nomeOperador, visivel);
     }
 
     // ── Gráfico — só interop JS, sem acesso ao banco ─────────
@@ -508,7 +740,7 @@ else
             .Select(d => new { label = d.Label, data = d.Data })
             .ToList();
 
-        await JS.InvokeVoidAsync("renderDashboardChart", "dashChart", labelsGrafico, datasets, mesSelecionado);
+        await JS.InvokeVoidAsync("renderDashboardChart", "dashChart", labelsGrafico, datasets, mesSelecionado, apenasCanceladas);
     }
 
     private static string? ObterLogoOperador(string? nome)
@@ -522,5 +754,18 @@ else
         if (n.Contains("wappa") || n.Contains("stuo")) return "wappa.png";
 
         return null;
+    }
+
+    private static string ObterCorOperador(string? nome)
+    {
+        if (string.IsNullOrWhiteSpace(nome)) return "#1a73e8";
+
+        var n = nome.Trim().ToLowerInvariant();
+        if (n.Contains("uber")) return "#111827";                         // Preto
+        if (n.Contains("99") || n.Contains("novenove")) return "#eab308"; // Amarelo
+        if (n.Contains("wappa") || n.Contains("stuo")) return "#16a34a";  // Verde
+        if (n.Contains("vip") || n.Contains("vs")) return "#f97316";      // Laranja
+
+        return "#1a73e8";
     }
 }

@@ -113,7 +113,6 @@ else
                             Nome @(ordenarNomeAsc ? "▲" : "▼")
                         </th>
                         <th class="text-center">Ponto</th>
-                        <th class="text-center">E-mail</th>
                         <th class="text-center">Centro de Custo</th>
                         <th class="text-center">Função</th>
                         <th class="text-center">Status</th>
@@ -144,8 +143,18 @@ else
                                     <span class="badge text-white ms-2" style="background-color: #6f42c1;">TESTE</span>
                                 }
                             </td>
-                            <td class="text-center"><code>@u.Ponto</code></td>
-                            <td class="text-center">@u.Email</td>
+                            <td class="text-center">
+                                @{
+                                    var (pontoPrefixo, pontoNumero) = SepararPonto(u.Ponto);
+                                }
+                                <span class="ponto-badge">
+                                    @if (!string.IsNullOrEmpty(pontoPrefixo))
+                                    {
+                                        <span class="ponto-prefix">@pontoPrefixo</span>
+                                    }
+                                    <span class="ponto-numero">@pontoNumero</span>
+                                </span>
+                            </td>
                             <td class="text-center">@(u.CentroCusto?.Nome ?? (centrosTitularPorUsuario.TryGetValue(u.Id, out var ccNome) ? ccNome : "—"))</td>
                             <td class="text-center">
                                 @{
@@ -259,6 +268,22 @@ else
         todosUsuarios = usuariosQuery;
 
         AplicarFiltrosEOrdenacao();
+    }
+
+    private static (string Prefixo, string Numero) SepararPonto(string? ponto)
+    {
+        if (string.IsNullOrWhiteSpace(ponto))
+            return ("", "—");
+
+        var limpo = ponto.Trim();
+
+        if (limpo.Length > 2 && (limpo[0] == 'p' || limpo[0] == 'P') && limpo[1] == '_')
+            return ("P", limpo.Substring(2).Trim());
+
+        if (limpo.Length > 1 && (limpo[0] == 'p' || limpo[0] == 'P') && limpo.Skip(1).All(char.IsDigit))
+            return ("P", limpo.Substring(1));
+
+        return ("", limpo);
     }
 
     private static string ObterNomePerfilExibicao(string perfil) => perfil switch

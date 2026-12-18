@@ -24,6 +24,9 @@ function calcularEscalaY(maxVal) {
 window.renderDashboardChart = function (canvasId, labels, datasets, mesSelecionado, apenasCanceladas = false) {
     // Destroy previous instance if it exists
     if (_charts[canvasId]) {
+        if (_charts[canvasId].$hoverRafId) {
+            cancelAnimationFrame(_charts[canvasId].$hoverRafId);
+        }
         _charts[canvasId].destroy();
         delete _charts[canvasId];
     }
@@ -97,9 +100,21 @@ window.renderDashboardChart = function (canvasId, labels, datasets, mesSeleciona
         c.fillStyle = bgColor;
         c.fill();
 
-        c.fillStyle = '#ffffff';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
+
+        if (Array.isArray(text)) {
+            const lineH = 12;
+            const startY = pillY + pillH / 2 - ((text.length - 1) * lineH) / 2 + 0.5;
+            text.forEach((item, i) => {
+                c.font = item.font;
+                c.fillStyle = item.color;
+                c.fillText(item.label, pillX + pillW / 2, startY + i * lineH);
+            });
+            return;
+        }
+
+        c.fillStyle = '#ffffff';
         c.fillText(text, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
     }
 
@@ -111,7 +126,14 @@ window.renderDashboardChart = function (canvasId, labels, datasets, mesSeleciona
             if (!event || !area) return;
 
             let nextXIndex = null;
+            let nextXStep = null;
+            let nextLineX = null;
             let nextYValue = null;
+            let nextHoveringPoint = false;
+            let nextActiveDayIndex = null;
+
+            const xScale = chart.scales.x;
+            const yScale = chart.scales.y;
 
             if (
                 event.type !== 'mouseout' &&
@@ -120,54 +142,157 @@ window.renderDashboardChart = function (canvasId, labels, datasets, mesSeleciona
                 event.y >= area.top &&
                 event.y <= area.bottom
             ) {
-                const rawIdx = chart.scales.x.getValueForPixel(event.x);
+                const rawIdx = xScale.getValueForPixel(event.x);
                 if (rawIdx !== undefined && rawIdx !== null && !Number.isNaN(rawIdx)) {
                     nextXIndex = Math.max(0, Math.min(labels.length - 1, Math.round(rawIdx)));
                 }
 
-                const yScale = chart.scales.y;
                 const rawY = yScale.getValueForPixel(event.y);
                 if (rawY !== undefined && rawY !== null && !Number.isNaN(rawY)) {
                     const minY = Math.ceil(yScale.min ?? 0);
                     const maxY = Math.floor(yScale.max ?? 0);
                     nextYValue = Math.max(minY, Math.min(maxY, Math.round(rawY)));
                 }
+
+                // Verifica se o cursor está sobre alguma bolinha visível de viagem (> 0)
+                const activeEls = chart.getActiveElements() || [];
+                const hitEl = activeEls.find(
+                    (el) =>
+                        chart.isDatasetVisible(el.datasetIndex) &&
+                        Number(chart.data.datasets[el.datasetIndex]?.data?.[el.index] ?? 0) > 0
+                );
+                if (hitEl) {
+                    nextHoveringPoint = true;
+                    nextActiveDayIndex = hitEl.index;
+                }
+
+                // Microsaltos horizontais no eixo X proporcionais ao salto inteiro em pixels do eixo Y,
+                // subdividindo exatamente cada coluna de dia para coincidir com o centro das bolinhas
+                if (nextXIndex !== null && labels.length > 0) {
+                    const xOrigin = xScale.getPixelForValue(0);
+                    const colStep = labels.length > 1
+                        ? Math.abs(xScale.getPixelForValue(1) - xOrigin)
+                        : (area.right - area.left);
+                    const yStepPx = Math.abs(yScale.getPixelForValue(0) - yScale.getPixelForValue(1));
+                    const subDivs = (yStepPx > 0.5 && colStep > 0)
+                        ? Math.max(1, Math.round(colStep / yStepPx))
+                        : 1;
+                    const microStepX = colStep / subDivs;
+                    nextXStep = microStepX > 0 ? Math.round((event.x - xOrigin) / microStepX) : 0;
+                    nextLineX = Math.max(area.left, Math.min(area.right, xOrigin + nextXStep * microStepX));
+                }
             }
 
-            if (chart.$hoveredXIndex !== nextXIndex || chart.$hoveredYValue !== nextYValue) {
+            if (
+                chart.$hoveredXIndex !== nextXIndex ||
+                chart.$hoveredXStep !== nextXStep ||
+                chart.$hoveredYValue !== nextYValue ||
+                chart.$isHoveringPoint !== nextHoveringPoint ||
+                chart.$activeDayIndex !== nextActiveDayIndex
+            ) {
                 chart.$hoveredXIndex = nextXIndex;
+                chart.$hoveredXStep = nextXStep;
                 chart.$hoveredYValue = nextYValue;
+                chart.$isHoveringPoint = nextHoveringPoint;
+                chart.$activeDayIndex = nextActiveDayIndex;
+
+                if (nextXIndex === null && nextYValue === null) {
+                    if (chart.$hoverRafId) {
+                        cancelAnimationFrame(chart.$hoverRafId);
+                        chart.$hoverRafId = null;
+                    }
+                    chart.$displayLineX = null;
+                    chart.$displayY = null;
+                    chart.$targetLineX = null;
+                    chart.$targetY = null;
+                    args.changed = true;
+                    return;
+                }
+
+                const targetLineX = nextLineX;
+                const targetY = nextYValue !== null ? yScale.getPixelForValue(nextYValue) : null;
+
+                if (chart.$displayLineX === null || chart.$displayLineX === undefined) chart.$displayLineX = targetLineX;
+                if (chart.$displayY === null || chart.$displayY === undefined) chart.$displayY = targetY;
+
+                chart.$targetLineX = targetLineX;
+                chart.$targetY = targetY;
+
+                if (!chart.$hoverRafId) {
+                    const ease = 0.5;
+                    const stepAnim = () => {
+                        if (!_charts[canvasId] || chart.$targetLineX === null || chart.$targetY === null) {
+                            chart.$hoverRafId = null;
+                            return;
+                        }
+
+                        const dx = chart.$targetLineX - chart.$displayLineX;
+                        const dy = chart.$targetY - chart.$displayY;
+
+                        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+                            chart.$displayLineX = chart.$targetLineX;
+                            chart.$displayY = chart.$targetY;
+                            chart.$hoverRafId = null;
+                            chart.draw();
+                            return;
+                        }
+
+                        chart.$displayLineX += dx * ease;
+                        chart.$displayY += dy * ease;
+                        chart.draw();
+                        chart.$hoverRafId = requestAnimationFrame(stepAnim);
+                    };
+                    chart.$hoverRafId = requestAnimationFrame(stepAnim);
+                }
+
                 args.changed = true;
             }
         },
         beforeDatasetsDraw(chart) {
             const idx = chart.$hoveredXIndex;
-            const yVal = chart.$hoveredYValue;
-            if ((idx === null || idx === undefined) && (yVal === null || yVal === undefined)) return;
+            const lineX = chart.$displayLineX;
+            const yPos = chart.$displayY;
+            if ((idx === null || idx === undefined) && (yPos === null || yPos === undefined)) return;
+
+            const area = chart.chartArea;
+            if (!area) return;
 
             const xScale = chart.scales.x;
-            const yScale = chart.scales.y;
-            const area = chart.chartArea;
-            if (!xScale || !yScale || !area) return;
-
             const c = chart.ctx;
             c.save();
-            c.setLineDash([4, 4]);
-            c.strokeStyle = guideColor;
-            c.lineWidth = 1.5;
 
-            // Linha vertical guia (eixo X)
-            if (idx !== null && idx !== undefined) {
-                const xPos = xScale.getPixelForValue(idx);
+            // Faixa vertical translúcida exibida apenas quando o mouse está sobre uma bolinha de viagem
+            if (chart.$isHoveringPoint && chart.$activeDayIndex !== null && chart.$activeDayIndex !== undefined) {
+                const activeDayX = xScale.getPixelForValue(chart.$activeDayIndex);
+                const colStep = labels.length > 1
+                    ? Math.abs(xScale.getPixelForValue(1) - xScale.getPixelForValue(0))
+                    : (area.right - area.left);
+                const bandLeft = Math.max(area.left, activeDayX - colStep / 2);
+                const bandRight = Math.min(area.right, activeDayX + colStep / 2);
+                const bandW = Math.max(0, bandRight - bandLeft);
+
+                c.fillStyle = apenasCanceladas
+                    ? 'rgba(220, 38, 38, 0.075)'
+                    : 'rgba(26, 115, 232, 0.075)';
+                c.fillRect(bandLeft, area.top, bandW, area.bottom - area.top);
+            }
+
+            // Linha vertical tracejada acompanhando o cursor em microsaltos equivalentes ao eixo Y
+            if (lineX !== null && lineX !== undefined) {
+                c.setLineDash([4, 4]);
+                c.strokeStyle = guideColor;
+                c.lineWidth = 1.5;
                 c.beginPath();
-                c.moveTo(xPos, area.top);
-                c.lineTo(xPos, area.bottom);
+                c.moveTo(lineX, area.top);
+                c.lineTo(lineX, area.bottom);
                 c.stroke();
             }
 
-            // Linha horizontal guia (eixo Y)
-            if (yVal !== null && yVal !== undefined) {
-                const yPos = yScale.getPixelForValue(yVal);
+            // Linha horizontal guia travada no inteiro (eixo Y)
+            if (yPos !== null && yPos !== undefined) {
+                c.setLineDash([4, 4]);
+                c.strokeStyle = guideColor;
+                c.lineWidth = 1.5;
                 c.beginPath();
                 c.moveTo(area.left, yPos);
                 c.lineTo(area.right, yPos);
@@ -179,33 +304,70 @@ window.renderDashboardChart = function (canvasId, labels, datasets, mesSeleciona
         afterDatasetsDraw(chart) {
             const idx = chart.$hoveredXIndex;
             const yVal = chart.$hoveredYValue;
+            const yPos = chart.$displayY;
             if ((idx === null || idx === undefined) && (yVal === null || yVal === undefined)) return;
 
             const xScale = chart.scales.x;
-            const yScale = chart.scales.y;
             const area = chart.chartArea;
-            if (!xScale || !yScale || !area) return;
+            if (!xScale || !area) return;
 
             const c = chart.ctx;
             c.save();
-            c.font = '600 11px system-ui, -apple-system, sans-serif';
             const pillH = 20;
 
-            // 1. Selo destacado da data (dd/mm) no eixo X
+            // 1. Selo estacionário da data (dd/mm) no eixo X + Total do dia no topo (2 linhas)
             if (idx !== null && idx !== undefined && labels[idx] !== undefined) {
-                const xPos = xScale.getPixelForValue(idx);
+                const dayX = xScale.getPixelForValue(idx);
                 const day = String(labels[idx]).padStart(2, '0');
-                const badgeText = padMonth ? `${day}/${padMonth}` : day;
-                const pillW = c.measureText(badgeText).width + 14;
-                const pillX = Math.max(4, Math.min(chart.width - pillW - 4, xPos - pillW / 2));
+                const dateText = padMonth ? `${day}/${padMonth}` : day;
+
+                c.font = '600 11px system-ui, -apple-system, sans-serif';
+                const pillW = c.measureText(dateText).width + 14;
+                const pillX = Math.max(4, Math.min(chart.width - pillW - 4, dayX - pillW / 2));
                 const pillY = area.bottom + 3;
 
-                drawAxisPill(c, badgeText, pillX, pillY, pillW, pillH, accentColor);
+                drawAxisPill(c, dateText, pillX, pillY, pillW, pillH, accentColor);
+
+                // Total de viagens do dia (considerando apenas empresas visíveis) no topo da coluna
+                let totalDia = 0;
+                chart.data.datasets.forEach((ds, dsIdx) => {
+                    if (chart.isDatasetVisible(dsIdx) && Array.isArray(ds.data)) {
+                        totalDia += Number(ds.data[idx] ?? 0);
+                    }
+                });
+
+                const totalLabel = 'total';
+                const totalValue = String(totalDia);
+                const labelFont = '500 9.5px system-ui, -apple-system, sans-serif';
+                const valueFont = '700 11.5px system-ui, -apple-system, sans-serif';
+
+                c.font = labelFont;
+                const labelW = c.measureText(totalLabel).width;
+                c.font = valueFont;
+                const valueW = c.measureText(totalValue).width;
+
+                const totalW = Math.max(40, Math.max(labelW, valueW) + 14);
+                const totalH = 31;
+                const totalX = Math.max(4, Math.min(chart.width - totalW - 4, dayX - totalW / 2));
+                const totalY = Math.max(2, area.top - totalH - 4);
+
+                drawAxisPill(
+                    c,
+                    [
+                        { label: totalLabel, font: labelFont, color: 'rgba(255, 255, 255, 0.9)' },
+                        { label: totalValue, font: valueFont, color: '#ffffff' }
+                    ],
+                    totalX,
+                    totalY,
+                    totalW,
+                    totalH,
+                    accentColor
+                );
             }
 
             // 2. Selo destacado da quantidade de viagens no eixo Y
-            if (yVal !== null && yVal !== undefined) {
-                const yPos = yScale.getPixelForValue(yVal);
+            if (yVal !== null && yVal !== undefined && yPos !== null && yPos !== undefined) {
+                c.font = '600 11px system-ui, -apple-system, sans-serif';
                 const yText = String(yVal);
                 const pillW = Math.max(26, c.measureText(yText).width + 12);
                 const pillX = Math.max(2, area.left - pillW - 5);
@@ -319,7 +481,7 @@ window.renderDashboardChart = function (canvasId, labels, datasets, mesSeleciona
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            layout: { padding: { top: 8, right: 12, bottom: 4, left: 6 } },
+            layout: { padding: { top: 38, right: 12, bottom: 4, left: 6 } },
             interaction: { mode: 'index', intersect: true },
             plugins: {
                 legend: {
@@ -411,6 +573,9 @@ window.toggleDashboardOperator = function (canvasId, label, visible) {
 
 window.destroyDashboardChart = function (canvasId) {
     if (_charts[canvasId]) {
+        if (_charts[canvasId].$hoverRafId) {
+            cancelAnimationFrame(_charts[canvasId].$hoverRafId);
+        }
         _charts[canvasId].destroy();
         delete _charts[canvasId];
     }

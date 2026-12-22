@@ -337,6 +337,46 @@ app.MapGet("/login", (HttpContext ctx) =>
                 background-color: #f8f9fa;
                 border-top: 1px solid #eee;
             }
+
+            /* Campo de Ponto estilizado com prefixo P fixo */
+            .ponto-input-group {
+                display: flex;
+                align-items: stretch;
+                width: 100%;
+                background-color: rgba(26, 115, 232, 0.03);
+                border: 1px solid rgba(26, 115, 232, 0.32);
+                border-radius: 0.375rem;
+                overflow: hidden;
+                transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out, background-color 0.15s ease-in-out;
+            }
+
+            .ponto-input-group:focus-within {
+                background-color: #ffffff;
+                border-color: #1a73e8;
+                box-shadow: 0 0 0 0.2rem rgba(26, 115, 232, 0.2);
+            }
+
+            .ponto-input-prefix {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 42px;
+                padding: 0.375rem 0.75rem;
+                font-size: 0.95rem;
+                font-weight: 700;
+                color: #1557ad;
+                background-color: rgba(26, 115, 232, 0.14);
+                border-right: 1px solid rgba(26, 115, 232, 0.26);
+                user-select: none;
+            }
+
+            .ponto-input-field {
+                flex: 1;
+                border: 0 !important;
+                border-radius: 0 !important;
+                background-color: transparent !important;
+                box-shadow: none !important;
+            }
         </style>
     </head>
     <body>
@@ -350,8 +390,13 @@ app.MapGet("/login", (HttpContext ctx) =>
             <form method="post" action="/do-login" autocomplete="on" data-enhance="false"
                   onkeydown="if (event.key === 'Enter' && event.target.tagName !== 'TEXTAREA') { event.preventDefault(); if (this.requestSubmit) { this.requestSubmit(); } else { this.submit(); } }">
                 <div class="mb-3">
-                    <label for="ponto" class="form-label">Ponto</label>
-                    <input id="ponto" name="ponto" type="text" class="form-control" placeholder="Ex: P_******" autocomplete="username" required autofocus />
+                    <label for="ponto" class="form-label">Ponto  (apenas números)</label>
+                    <div class="ponto-input-group">
+                        <span class="ponto-input-prefix" aria-hidden="true">P</span>
+                        <input id="ponto" name="ponto" type="text" inputmode="numeric" class="form-control ponto-input-field"
+                               placeholder="Ex: 123412" autocomplete="username" required autofocus
+                               oninput="sanitizarPontoInput(this)" onchange="sanitizarPontoInput(this)" />
+                    </div>
                 </div>
                 <div class="mb-3">
                     <label for="senha" class="form-label">Senha</label>
@@ -403,7 +448,12 @@ app.MapGet("/login", (HttpContext ctx) =>
                     <form method="post" action="/do-primeiro-acesso">
                         <p class="mb-3">Informe seu Ponto para realizar o primeiro acesso no sistema:</p>
                         <div class="mb-3">
-                            <input id="pontoPrimeiroAcesso" name="ponto" type="text" class="form-control" placeholder="Ex: P_******" required autocomplete="off" />
+                            <div class="ponto-input-group">
+                                <span class="ponto-input-prefix" aria-hidden="true">P</span>
+                                <input id="pontoPrimeiroAcesso" name="ponto" type="text" inputmode="numeric" class="form-control ponto-input-field"
+                                       placeholder="Ex: 123456" required autocomplete="off"
+                                       oninput="sanitizarPontoInput(this)" onchange="sanitizarPontoInput(this)" />
+                            </div>
                         </div>
                         <div class="d-flex justify-content-center gap-3 mt-2">
                             <button type="button" class="btn btn-secondary px-4" onclick="closePrimeiroAcessoModal()">Cancelar</button>
@@ -415,6 +465,14 @@ app.MapGet("/login", (HttpContext ctx) =>
         </div>
 
         <script>
+            function sanitizarPontoInput(el) {
+                if (!el) return;
+                const semPrefixo = el.value.replace(/^\s*[pP]_/, '').replace(/\s+/g, '');
+                if (el.value !== semPrefixo) {
+                    el.value = semPrefixo;
+                }
+            }
+
             function openModal() {
                 document.getElementById('forgotPasswordModal').style.display = 'flex';
             }
@@ -462,30 +520,26 @@ app.MapGet("/logout-handler", async (HttpContext ctx) =>
 app.MapPost("/do-primeiro-acesso", async (HttpContext ctx, AppDbContext db) =>
 {
     var form = await ctx.Request.ReadFormAsync();
-    var ponto = form["ponto"].ToString().Trim();
+    var pontoDigitado = form["ponto"].ToString().Trim();
 
-    if (ponto.StartsWith("p_", StringComparison.OrdinalIgnoreCase))
-    {
-        ponto = ponto.ToLower();
-    }
-
-    if (string.IsNullOrWhiteSpace(ponto))
+    if (string.IsNullOrWhiteSpace(pontoDigitado))
         return Results.Redirect("/login?erro=campos");
 
+    var pontoComPrefixo = pontoDigitado.StartsWith("p_", StringComparison.OrdinalIgnoreCase)
+        ? pontoDigitado.ToLower()
+        : "p_" + pontoDigitado.ToLower();
+
     var usuario = await db.Usuarios
-        .FirstOrDefaultAsync(u => u.Ponto == ponto && u.Ativo);
+        .FirstOrDefaultAsync(u => u.Ponto == pontoComPrefixo && u.Ativo);
+
+    if (usuario is null && !pontoDigitado.StartsWith("p_", StringComparison.OrdinalIgnoreCase))
+    {
+        usuario = await db.Usuarios
+            .FirstOrDefaultAsync(u => u.Ponto == pontoDigitado && u.Ativo);
+    }
 
     if (usuario is null)
-    {
-        var possivelPonto = "p_" + ponto;
-        bool esqueceuP = ponto.Length > 4 || await db.Usuarios.AnyAsync(u => u.Ponto.ToLower() == possivelPonto.ToLower() && u.Ativo);
-
-        if (esqueceuP)
-        {
-            return Results.Redirect("/login?erro=faltap");
-        }
         return Results.Redirect("/login?erro=usuario");
-    }
 
     if (usuario.ContadorAcessos > 0)
         return Results.Redirect("/login?erro=ja_acessou");
@@ -515,35 +569,27 @@ app.MapPost("/do-primeiro-acesso", async (HttpContext ctx, AppDbContext db) =>
 app.MapPost("/do-login", async (HttpContext ctx, AppDbContext db) =>
 {
     var form = await ctx.Request.ReadFormAsync();
-    var ponto = form["ponto"].ToString().Trim();
-
-    if (ponto.StartsWith("p_", StringComparison.OrdinalIgnoreCase))
-    {
-        ponto = ponto.ToLower();
-    }
-
+    var pontoDigitado = form["ponto"].ToString().Trim();
     var senha = form["senha"].ToString();
 
-    if (string.IsNullOrWhiteSpace(ponto) || string.IsNullOrWhiteSpace(senha))
+    if (string.IsNullOrWhiteSpace(pontoDigitado) || string.IsNullOrWhiteSpace(senha))
         return Results.Redirect("/login?erro=campos");
 
+    var pontoComPrefixo = pontoDigitado.StartsWith("p_", StringComparison.OrdinalIgnoreCase)
+        ? pontoDigitado.ToLower()
+        : "p_" + pontoDigitado.ToLower();
+
     var usuario = await db.Usuarios
-        .FirstOrDefaultAsync(u => u.Ponto == ponto && u.Ativo);
+        .FirstOrDefaultAsync(u => u.Ponto == pontoComPrefixo && u.Ativo);
+
+    if (usuario is null && !pontoDigitado.StartsWith("p_", StringComparison.OrdinalIgnoreCase))
+    {
+        usuario = await db.Usuarios
+            .FirstOrDefaultAsync(u => u.Ponto == pontoDigitado && u.Ativo);
+    }
 
     if (usuario is null)
-    {
-        if (!ponto.StartsWith("p_", StringComparison.OrdinalIgnoreCase))
-        {
-            var possivelPonto = "p_" + ponto;
-            bool esqueceuP = ponto.Length > 4 || await db.Usuarios.AnyAsync(u => u.Ponto.ToLower() == possivelPonto.ToLower() && u.Ativo);
-
-            if (esqueceuP)
-            {
-                return Results.Redirect("/login?erro=faltap");
-            }
-        }
         return Results.Redirect("/login?erro=usuario");
-    }
 
     if (usuario.ContadorAcessos == 0)
     {

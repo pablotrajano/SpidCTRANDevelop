@@ -130,6 +130,22 @@ else
                         <div class="d-flex align-items-center gap-4 flex-wrap mb-4">
                         <!-- Filtros -->
                         <div class="d-flex align-items-end gap-2 flex-wrap">
+                            <div class="d-flex flex-column" style="width: 260px;">
+                                <div class="search-column-header">
+                                    <label class="form-label mb-0 fw-bold text-nowrap">Pesquisar em:</label>
+                                    <select class="form-select form-select-sm search-column-select"
+                                            @bind="colunaPesquisa" @bind:after="OrdenarStatus">
+                                        <option value="Tudo">Tudo</option>
+                                        <option value="CentroCusto">Centro de Custo</option>
+                                        <option value="GestorResponsavel">Gestor Responsável</option>
+                                        <option value="Status">Status</option>
+                                        <option value="ConfirmadoPor">Confirmado por</option>
+                                    </select>
+                                </div>
+                                <input type="text" class="form-control"
+                                       style="height: 34px; border-radius: 8px; padding-top: 0; padding-bottom: 0;"
+                                       placeholder="Buscar..." @bind="filtroPesquisa" @bind:event="oninput" @bind:after="OrdenarStatus" />
+                            </div>
                             <div class="d-flex flex-column">
                                 <label class="form-label mb-1 fw-bold text-center">Mês</label>
                                 <div class="d-flex align-items-center gap-1">
@@ -176,12 +192,6 @@ else
                                     <option value="Aguardando confirmação">Aguardando confirmação</option>
                                     <option value="Encerrado">Encerrado</option>
                                 </select>
-                            </div>
-                            <div class="d-flex flex-column">
-                                <label class="form-label mb-1 fw-bold text-center">Pesquisar</label>
-                                <input type="text" class="form-control"
-                                       style="height: 34px; border-radius: 8px; width: 190px; padding-top: 0; padding-bottom: 0;"
-                                       placeholder="Buscar..." @bind="filtroPesquisa" @bind:after="OrdenarStatus" />
                             </div>
                         </div>
 
@@ -850,6 +860,7 @@ else
     private List<CentroCustoStatusDto>? centrosCustoStatusExibicao;
     private string filtroStatus = "";
     private string filtroPesquisa = "";
+    private string colunaPesquisa = "Tudo";
 
     // Histórico modal
     private bool exibindoModalHistorico = false;
@@ -1328,16 +1339,28 @@ else
 
         if (!string.IsNullOrWhiteSpace(filtroPesquisa))
         {
-            query = query.Where(s =>
-                s.CentroCustoNome.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase) ||
-                (s.GestorPrincipal != null && s.GestorPrincipal.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase)) ||
-                (s.ConfirmadoPor != null && s.ConfirmadoPor.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase)) ||
-                (s.DataConfirmacao.HasValue && s.DataConfirmacao.Value.ToString("dd/MM/yyyy HH:mm").Contains(filtroPesquisa,
-StringComparison.OrdinalIgnoreCase)) ||
-                (s.DataConfirmacao.HasValue && s.DataConfirmacao.Value.ToString("dd/MM HH:mm").Contains(filtroPesquisa,
-StringComparison.OrdinalIgnoreCase)) ||
-                ObterStatusTexto(s).Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase)
-            );
+            var termo = filtroPesquisa.Trim();
+
+            query = colunaPesquisa switch
+            {
+                "CentroCusto" => query.Where(s =>
+                    s.CentroCustoNome.Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "GestorResponsavel" => query.Where(s =>
+                    s.GestorPrincipal != null && s.GestorPrincipal.Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "Status" => query.Where(s =>
+                    ObterStatusTexto(s).Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "ConfirmadoPor" => query.Where(s =>
+                    (s.ConfirmadoPor != null && s.ConfirmadoPor.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                    (s.DataConfirmacao.HasValue && s.DataConfirmacao.Value.ToString("dd/MM/yyyy HH:mm").Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                    (s.DataConfirmacao.HasValue && s.DataConfirmacao.Value.ToString("dd/MM HH:mm").Contains(termo, StringComparison.OrdinalIgnoreCase))),
+                _ => query.Where(s =>
+                    s.CentroCustoNome.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    (s.GestorPrincipal != null && s.GestorPrincipal.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                    (s.ConfirmadoPor != null && s.ConfirmadoPor.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                    (s.DataConfirmacao.HasValue && s.DataConfirmacao.Value.ToString("dd/MM/yyyy HH:mm").Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                    (s.DataConfirmacao.HasValue && s.DataConfirmacao.Value.ToString("dd/MM HH:mm").Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                    ObterStatusTexto(s).Contains(termo, StringComparison.OrdinalIgnoreCase))
+            };
         }
 
         centrosCustoStatusExibicao = ordenarStatusAsc

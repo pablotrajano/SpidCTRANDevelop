@@ -145,6 +145,25 @@ else
         <div class="card-body d-flex align-items-center gap-3 flex-wrap">
             <!-- Filtros -->
             <div class="d-flex gap-3 align-items-end flex-wrap">
+                <div class="d-flex flex-column" style="width: 260px;">
+                    <div class="search-column-header">
+                        <label class="form-label mb-0 fw-bold text-nowrap">Pesquisar em:</label>
+                        <select class="form-select form-select-sm search-column-select"
+                                @bind="colunaPesquisa" @bind:after="Filtrar">
+                            <option value="Tudo">Tudo</option>
+                            <option value="Colaborador">Colaborador</option>
+                            <option value="Origem">Origem</option>
+                            <option value="Destino">Destino</option>
+                            <option value="Motivo">Motivo da Viagem</option>
+                            <option value="Parceiro">Parceiro</option>
+                            <option value="DataHora">Data / Hora</option>
+                            <option value="Valor">Valor Final</option>
+                            <option value="Status">Status</option>
+                        </select>
+                    </div>
+                    <input type="text" class="form-control" style="height: 34px; border-radius: 8px; padding-top: 0; padding-bottom: 0;" placeholder="Buscar..." @bind="filtroPesquisa"
+                           @bind:event="oninput" @bind:after="Filtrar" />
+                </div>
                 <div class="d-flex flex-column">
                     <label class="form-label mb-1 fw-bold text-center">Mês</label>
                     <div class="d-flex align-items-center gap-1">
@@ -180,11 +199,6 @@ else
                         <option value="Considerado">Considerada</option>
                         <option value="Contestada">Contestada</option>
                     </select>
-                </div>
-                <div class="d-flex flex-column">
-                    <label class="form-label mb-1 fw-bold text-center">Pesquisar</label>
-                    <input type="text" class="form-control" style="height: 34px; border-radius: 8px; width: 190px; padding-top: 0; padding-bottom: 0;" placeholder="Buscar..." @bind="filtroPesquisa"
-                           @bind:after="Filtrar" />
                 </div>
             </div>
 
@@ -895,6 +909,7 @@ else
 
     private string filtroStatus = "";
     private string filtroPesquisa = "";
+    private string colunaPesquisa = "Tudo";
 
     private Viagem? viagemContestar;
     private string motivoContestacao = "";
@@ -1152,19 +1167,56 @@ else
 
         if (!string.IsNullOrWhiteSpace(filtroPesquisa))
         {
-            resultado = resultado.Where(v =>
-                v.Colaborador.Nome.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase) ||
-                v.Origem.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase) ||
-                v.Destino.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase) ||
-                (v.Motivo != null && v.Motivo.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase)) ||
-                v.Parceiro.Nome.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase) ||
-                v.ValorFinal.ToString("N2").Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase) ||
-                v.ValorFinal.ToString().Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase) ||
-                v.StatusConferenciaGestor.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase) ||
-                v.DataViagem.ToString("dd/MM/yyyy").Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase) ||
-                v.HoraInicio.ToString("HH:mm").Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase) ||
-                v.HoraFim.ToString("HH:mm").Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase)
-            );
+            var termo = filtroPesquisa.Trim();
+
+            bool MatchDataHora(Viagem v) =>
+                v.DataViagem.ToString("dd/MM/yyyy").Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                CalcDataFim(v).ToString("dd/MM/yyyy").Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                (v.HoraSolicitacao.HasValue && v.HoraSolicitacao.Value.ToString("HH:mm").Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                v.HoraInicio.ToString("HH:mm").Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                v.HoraFim.ToString("HH:mm").Contains(termo, StringComparison.OrdinalIgnoreCase);
+
+            bool MatchStatus(Viagem v)
+            {
+                var statusExibicao = v.StatusConferenciaGestor switch
+                {
+                    "OK" => "Atestada",
+                    "Considerado" => "Considerada",
+                    _ => v.StatusConferenciaGestor
+                };
+                return v.StatusConferenciaGestor.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                       statusExibicao.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                       (v.StatusOrigem != null && v.StatusOrigem.Contains(termo, StringComparison.OrdinalIgnoreCase));
+            }
+
+            resultado = colunaPesquisa switch
+            {
+                "Colaborador" => resultado.Where(v =>
+                    v.Colaborador.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "Origem" => resultado.Where(v =>
+                    v.Origem.Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "Destino" => resultado.Where(v =>
+                    v.Destino.Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "Motivo" => resultado.Where(v =>
+                    v.Motivo != null && v.Motivo.Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "Parceiro" => resultado.Where(v =>
+                    v.Parceiro != null && v.Parceiro.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "DataHora" => resultado.Where(MatchDataHora),
+                "Valor" => resultado.Where(v =>
+                    v.ValorFinal.ToString("N2").Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    v.ValorFinal.ToString().Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "Status" => resultado.Where(MatchStatus),
+                _ => resultado.Where(v =>
+                    v.Colaborador.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    v.Origem.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    v.Destino.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    (v.Motivo != null && v.Motivo.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                    (v.Parceiro != null && v.Parceiro.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                    v.ValorFinal.ToString("N2").Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    v.ValorFinal.ToString().Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    MatchStatus(v) ||
+                    MatchDataHora(v))
+            };
         }
 
         viagensFiltradas = ordenarDataAsc

@@ -40,10 +40,22 @@ else
             <!-- Filtros -->
             <div class="d-flex align-items-center gap-3 flex-wrap mb-4">
             <div class="d-flex align-items-end gap-3 flex-wrap">
-                <div class="d-flex flex-column">
-                    <label class="form-label mb-1 fw-bold text-center">Pesquisar</label>
+                <div class="d-flex flex-column" style="width: 260px;">
+                    <div class="search-column-header">
+                        <label class="form-label mb-0 fw-bold text-nowrap">Pesquisar em:</label>
+                        <select class="form-select form-select-sm search-column-select"
+                                @bind="colunaPesquisa" @bind:after="AplicarFiltrosEOrdenacao">
+                            <option value="Tudo">Tudo</option>
+                            <option value="Perfil">Perfil</option>
+                            <option value="Nome">Nome</option>
+                            <option value="Ponto">Ponto</option>
+                            <option value="CentroCusto">Centro de Custo</option>
+                            <option value="Funcao">Função</option>
+                            <option value="Status">Status</option>
+                        </select>
+                    </div>
                     <input type="text" class="form-control"
-                           style="height: 34px; border-radius: 8px; width: 220px; padding-top: 0; padding-bottom: 0;"
+                           style="height: 34px; border-radius: 8px; padding-top: 0; padding-bottom: 0;"
                            placeholder="Buscar..." @bind="filtroPesquisa" @bind:event="oninput" @bind:after="AplicarFiltrosEOrdenacao" />
                 </div>
 
@@ -218,6 +230,7 @@ else
     private Dictionary<int, string> centrosTitularPorUsuario = new();
     private bool isAdmin;
     private string filtroPesquisa = "";
+    private string colunaPesquisa = "Tudo";
     private string perfilSelecionado = "Todos";
     private string subtipoSelecionado = "Todos";
     private bool ordenarNomeAsc = true;
@@ -369,21 +382,38 @@ else
             var termo = filtroPesquisa.Trim();
             var termoDigitos = new string(termo.Where(char.IsDigit).ToArray());
 
-            query = query.Where(u =>
-                u.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
-                u.Ponto.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
-                (u.Email != null && u.Email.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
-                (u.Cpf != null && (
-                    u.Cpf.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
-                    (!string.IsNullOrEmpty(termoDigitos) && new string(u.Cpf.Where(char.IsDigit).ToArray()).Contains(termoDigitos))
-                )) ||
-                (u.CentroCusto != null && u.CentroCusto.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
-                (centrosTitularPorUsuario.TryGetValue(u.Id, out var ccNome) && ccNome.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
-                ObterFuncaoGestor(u).Contains(termo, StringComparison.OrdinalIgnoreCase) ||
-                ObterNomePerfilExibicao(u.Perfil).Contains(termo, StringComparison.OrdinalIgnoreCase) ||
-                u.Perfil.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
-                (u.Ativo ? "Ativo" : "Inativo").Contains(termo, StringComparison.OrdinalIgnoreCase)
-            );
+            query = colunaPesquisa switch
+            {
+                "Perfil" => query.Where(u =>
+                    ObterNomePerfilExibicao(u.Perfil).Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    u.Perfil.Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "Nome" => query.Where(u =>
+                    u.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "Ponto" => query.Where(u =>
+                    u.Ponto.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    SepararPonto(u.Ponto).Numero.Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "CentroCusto" => query.Where(u =>
+                    (u.CentroCusto != null && u.CentroCusto.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                    (centrosTitularPorUsuario.TryGetValue(u.Id, out var ccNome) && ccNome.Contains(termo, StringComparison.OrdinalIgnoreCase))),
+                "Funcao" => query.Where(u =>
+                    ObterFuncaoGestor(u).Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "Status" => query.Where(u =>
+                    (u.Ativo ? "Ativo" : "Inativo").Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                _ => query.Where(u =>
+                    u.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    u.Ponto.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    (u.Email != null && u.Email.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                    (u.Cpf != null && (
+                        u.Cpf.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                        (!string.IsNullOrEmpty(termoDigitos) && new string(u.Cpf.Where(char.IsDigit).ToArray()).Contains(termoDigitos))
+                    )) ||
+                    (u.CentroCusto != null && u.CentroCusto.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                    (centrosTitularPorUsuario.TryGetValue(u.Id, out var ccNome) && ccNome.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                    ObterFuncaoGestor(u).Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    ObterNomePerfilExibicao(u.Perfil).Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    u.Perfil.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    (u.Ativo ? "Ativo" : "Inativo").Contains(termo, StringComparison.OrdinalIgnoreCase))
+            };
         }
 
         // 2. Filtrar por Perfil

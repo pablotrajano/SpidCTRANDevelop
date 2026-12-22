@@ -15,8 +15,17 @@
     </h3>
     @if (isAdmin)
     {
-        <div style="width: 300px;">
-            <input type="text" class="form-control" style="height: 34px; border-radius: 8px; padding-top: 0; padding-bottom: 0;" placeholder="Buscar por setor ou gestor..." @bind="filtroPesquisa" @bind:event="oninput" />
+        <div class="d-flex flex-column" style="width: 300px;">
+            <div class="search-column-header">
+                <label class="form-label mb-0 fw-bold text-nowrap">Pesquisar em:</label>
+                <select class="form-select form-select-sm search-column-select" @bind="colunaPesquisa">
+                    <option value="Tudo">Tudo</option>
+                    <option value="CentroCusto">Centro de Custo</option>
+                    <option value="GestorTitular">Gestor Titular</option>
+                    <option value="GestoresSubstitutos">Gestores Substitutos</option>
+                </select>
+            </div>
+            <input type="text" class="form-control" style="height: 34px; border-radius: 8px; padding-top: 0; padding-bottom: 0;" placeholder="Buscar..." @bind="filtroPesquisa" @bind:event="oninput" />
         </div>
     }
 </div>
@@ -237,6 +246,7 @@ else
     private List<CentroCusto> centrosDeCusto = new();
     private List<Usuario> usuariosGestores = new();
     private string filtroPesquisa = "";
+    private string colunaPesquisa = "Tudo";
 
     private IEnumerable<CentroCusto> CentrosDeCustoFiltrados
     {
@@ -245,11 +255,21 @@ else
             if (string.IsNullOrWhiteSpace(filtroPesquisa))
                 return centrosDeCusto;
 
-            return centrosDeCusto.Where(cc =>
-                cc.Nome.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase) ||
-                (cc.GestorTitular != null && cc.GestorTitular.Nome.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase)) ||
-                cc.Usuarios.Any(u => u.Nome.Contains(filtroPesquisa, StringComparison.OrdinalIgnoreCase))
-            );
+            var termo = filtroPesquisa.Trim();
+
+            return colunaPesquisa switch
+            {
+                "CentroCusto" => centrosDeCusto.Where(cc =>
+                    cc.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "GestorTitular" => centrosDeCusto.Where(cc =>
+                    cc.GestorTitular != null && cc.GestorTitular.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)),
+                "GestoresSubstitutos" => centrosDeCusto.Where(cc =>
+                    cc.Usuarios.Any(u => u.Id != cc.GestorTitularId && u.Ativo && u.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase))),
+                _ => centrosDeCusto.Where(cc =>
+                    cc.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase) ||
+                    (cc.GestorTitular != null && cc.GestorTitular.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)) ||
+                    cc.Usuarios.Any(u => u.Id != cc.GestorTitularId && u.Ativo && u.Nome.Contains(termo, StringComparison.OrdinalIgnoreCase)))
+            };
         }
     }
 
